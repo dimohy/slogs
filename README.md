@@ -14,6 +14,8 @@ GitHub 저장소 소개 문구:
 
 `blazor`, `dotnet`, `markdown`, `blog`, `postgresql`, `pgvector`, `llm-wiki`, `mcp`, `korean`
 
+[LLM Wiki와 옵시디언으로 시작하기](https://slogs.dev/start)에서 작업 기준을 새 AI 대화에서 다시 쓰거나, 샘플 노트 한 장을 비공개 슬로그 초안으로 보내 볼 수 있습니다.
+
 ## 주요 기능
 
 - 최신, 트렌딩, 추천, 팔로우 피드 기반의 글 탐색
