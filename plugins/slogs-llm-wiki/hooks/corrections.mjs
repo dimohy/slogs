@@ -10,7 +10,8 @@ const lookup = JSON.stringify({
 });
 const sessionGuidance = [
   'Slogs LLM Wiki: compare the task with private rule scopes before drafting. Read llm_wiki_instructions at session start.',
-  'Read matching rules as needed. Use narrow recall and nextAfter to find missing rules. Resume pending decisions by original ID.',
+  'Read matching rules as needed. Use narrow recall and nextAfter to find missing rules. If present, pass revision as knownRevision with after. Resume pending decisions by original ID.',
+  'A repeatedDecision marks another intake of the same rule. When relevant, check what missed it at the point of use. Reuse existing commands, check affected cases during edits and group final checks.',
   'Check the first result against each matching rule and fix mismatches before sending.',
 ].join(' ');
 const feedbackGuidance = [
@@ -38,7 +39,7 @@ function rpcResult(body, type) {
 
 function fitIndex(page, rules) {
   const index = {
-    rules, nextAfter: page.nextAfter,
+    rules, nextAfter: page.nextAfter, revision: page.revision,
     pendingCorrections: page.pendingCorrections.map(({ turnId, candidateId }) => ({ turnId, candidateId })),
   };
   let serialized = JSON.stringify(index);
@@ -79,10 +80,10 @@ async function loadContext(token, request) {
     throw new Error('Invalid correction page');
   }
   // Always preserve identity, activation and the paging cursor. Omitted bodies are read via MCP.
-  const rules = page.rules.map(({ entryId, version, categoryPath, title, activation, currentContent, fullReadRequired }) => {
+  const rules = page.rules.map(({ entryId, version, categoryPath, title, activation, currentContent, fullReadRequired, repeatedDecision }) => {
     const includeContent = !fullReadRequired && typeof currentContent === 'string' && currentContent.length <= 480;
     return { entryId, version, categoryPath, title, activation, fullReadRequired: !includeContent,
-      ...(includeContent ? { currentContent } : {}) };
+      ...(repeatedDecision === true ? { repeatedDecision } : {}), ...(includeContent ? { currentContent } : {}) };
   });
   return fitIndex(page, rules);
 }
