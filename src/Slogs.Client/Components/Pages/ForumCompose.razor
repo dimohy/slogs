@@ -1,0 +1,252 @@
+@page "/forum/new"
+@page "/forum/t/{TopicId:guid}/edit"
+@inject IForumQueries Forum
+@inject SlogsAuthState Auth
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>@((Auth.CurrentUser is null ? Ui["로그인"] : Heading) + " | slogs")</PageTitle>
+<section class="forum-page forum-narrow">
+    @if (!Announcement)
+    {
+        <a class="forum-back" href="@BackUrl">← @(TopicId.HasValue ? Ui["글로 돌아가기"] : Ui["포럼"])</a>
+    }
+    @if (Auth.CurrentUser is null)
+    {
+        <div class="forum-heading"><h1>@(Ui["로그인이 필요합니다"])</h1></div>
+        <p>@(TopicId.HasValue ? Ui["글을 수정하려면 먼저 로그인해 주세요."] : Ui["글을 쓰려면 먼저 로그인해 주세요."])</p>
+        <a class="forum-button" href="@LoginUrl">@(Ui["로그인"])</a>
+    }
+    else if (TopicId.HasValue && !CanEdit)
+    {
+        <div class="forum-heading"><h1>@(Ui["글 수정"])</h1></div>
+        <p class="forum-message" role="status">@(original is null ? Ui["수정할 글을 찾을 수 없습니다."] : Ui["이 글은 작성자만 수정할 수 있습니다."])</p>
+    }
+    else
+    {
+        <div class="forum-heading"><h1>@Heading</h1></div>
+        <form class="forum-form" @onsubmit="Publish" @onsubmit:preventDefault>
+            @if (TopicId.HasValue)
+            {
+                <EditLanguagePicker Languages="EditLanguages" SelectedLanguage="@EditLanguage" Selected="ChangeLanguage" Disabled="busy" />
+            }
+            @if (!TopicId.HasValue && !Announcement)
+            {
+                <label for="forum-board">@(Ui["게시판"])</label>
+                <select id="forum-board" @bind="board" required>
+                    <option value="">@(Ui["게시판 선택"])</option>
+                    @foreach (var entry in ForumBoards.Public)
+                    {
+                        <option value="@entry.Key">@(Ui[entry.Title])</option>
+                    }
+                    @if (Auth.CurrentUser.IsAdmin)
+                    {
+                        <option value="@ForumBoards.Announcements">@(Ui["운영 공지"])</option>
+                    }
+                </select>
+                @if (ForumBoards.Find(board) is { } current)
+                {
+                    <small>@(Ui[current.Description])</small>
+                }
+            }
+
+            <label for="forum-title">@(Ui["제목"])</label>
+            <input id="forum-title" @bind="title" required maxlength="160" />
+
+            <label id="forum-body-label">@(Ui["본문"])</label>
+            <MarkdownEditor @key="original?.Topic.Id" @ref="editor" @bind-Value="body"
+                            LabelId="forum-body-label" MinHeight="300" ShowImagePicker="true" ImageUploadPath="/api/forum/images" />
+
+            @if (!TopicId.HasValue)
+            {
+                <label for="forum-log">@(Ui["공개 슬로그 연결"]) <span class="forum-meta">@(Ui["선택 사항"])</span></label>
+                <input id="forum-log" @bind="relatedLog" maxlength="500" placeholder="https://space.slogs.dev/@@author/post-slug" />
+
+                @if (board == ForumBoards.Announcements && Auth.CurrentUser.IsAdmin)
+                {
+                    <label class="forum-check"><input type="checkbox" @bind="pinned" /> @(Ui["공지로 고정하기"])</label>
+                }
+            }
+
+            @if (message is not null)
+            {
+                <p class="forum-message" role="alert">@message</p>
+            }
+            @if (saved)
+            {
+                <p class="forum-meta" role="status">@(Ui["이 언어의 글을 저장했습니다."])</p>
+            }
+            <button type="submit" class="forum-button" disabled="@busy">@(TopicId.HasValue ? (busy ? Ui["수정 중..."] : Ui["수정 저장"]) : (busy ? Ui["게시 중..."] : Ui["글 올리기"]))</button>
+        </form>
+    }
+</section>
+
+@code {
+    [Parameter] public Guid? TopicId { get; set; }
+    [Parameter] public bool Announcement { get; set; }
+
+    [SupplyParameterFromQuery(Name = "board")]
+    public string? BoardQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "lang")] public string? RequestedLanguage { get; set; }
+
+    private MarkdownEditor? editor;
+    private readonly Dictionary<Guid, (string Title, string Body)> edits = [];
+    private string board = "";
+    private string title = "";
+    private string body = "";
+    private string relatedLog = "";
+    private string? message;
+    private bool busy;
+    private bool saved;
+    private bool pinned = true;
+    private ForumTopicDetail? original;
+    private Guid? loadedTopicId;
+
+    private string LoginUrl => "/login?returnUrl=" + Uri.EscapeDataString("/" + Navigation.ToBaseRelativePath(Navigation.Uri));
+    private string BackUrl => TopicId is Guid id
+        ? PostLanguages.Link(ForumBoards.TopicPath(original?.CanonicalTopicId ?? id), original?.Language)
+        : "/forum";
+    private string Heading => Announcement ? Ui["공지 작성"] : TopicId.HasValue ? Ui["글 수정"] : Ui["새 글 쓰기"];
+    private bool CanEdit => original is { } topic && ForumBoards.CanEditTopic(Auth.CurrentUser, topic.Topic.Author, topic.Topic.Board, topic.Hidden);
+    private string EditLanguage => original?.Language ?? PostLanguages.Korean;
+    private string[] EditLanguages => PostLanguages.Registered(EditLanguage, original?.EditableTranslations?.Keys ?? Enumerable.Empty<string>());
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (TopicId is Guid id)
+        {
+            if (loadedTopicId != id)
+            {
+                var topic = await Forum.TopicAsync(id, localize: false);
+                if (TopicId != id)
+                {
+                    return;
+                }
+
+                loadedTopicId = id;
+                edits.Clear();
+                saved = false;
+                if (PostLanguages.ManualChoice(RequestedLanguage) is { } language
+                    && topic?.EditableTranslations?.GetValueOrDefault(language) is Guid editionId && editionId != topic.Topic.Id)
+                {
+                    topic = await Forum.TopicAsync(editionId, localize: false);
+                }
+                LoadEdition(topic);
+                message = null;
+            }
+            return;
+        }
+
+        if (loadedTopicId.HasValue)
+        {
+            loadedTopicId = null;
+            original = null;
+            title = body = board = relatedLog = "";
+            pinned = true;
+            message = null;
+            saved = false;
+            edits.Clear();
+        }
+
+        if (Announcement)
+        {
+            board = ForumBoards.Announcements;
+        }
+        else if (string.IsNullOrEmpty(board)
+            && (ForumBoards.Find(BoardQuery) is not null || BoardQuery == ForumBoards.Announcements && Auth.CurrentUser?.IsAdmin == true))
+        {
+            board = BoardQuery!;
+        }
+    }
+
+    private void LoadEdition(ForumTopicDetail? edition)
+    {
+        original = edition;
+        if (edition is not null && edits.TryGetValue(edition.Topic.Id, out var pending))
+        {
+            (title, body) = pending;
+        }
+        else
+        {
+            title = edition?.Topic.Title ?? "";
+            body = edition?.Body ?? "";
+        }
+    }
+
+    private async Task ChangeLanguage(string language)
+    {
+        if (busy || original is not { } current || original.EditableTranslations?.GetValueOrDefault(language) is not Guid editionId
+            || editionId == current.Topic.Id || editor is null)
+        {
+            return;
+        }
+
+        busy = true;
+        saved = false;
+        message = null;
+        try
+        {
+            if (await editor.ReadValueAsync() is not { } latest) return;
+            edits[current.Topic.Id] = (title, latest);
+            var edition = await Forum.TopicAsync(editionId, localize: false);
+            if (edition is null)
+            {
+                message = Ui["선택한 언어의 글을 찾을 수 없습니다."];
+                return;
+            }
+            LoadEdition(edition);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private async Task Publish()
+    {
+        if (busy || editor is null || TopicId.HasValue && !CanEdit)
+        {
+            return;
+        }
+
+        busy = true;
+        message = null;
+        saved = false;
+        try
+        {
+            if (await editor.ReadValueAsync() is not { } latest) return;
+            if (string.IsNullOrWhiteSpace(latest) || latest.Trim().Length > 20000)
+            {
+                message = Ui["본문을 20,000자 이내로 입력해 주세요."];
+                return;
+            }
+
+            var result = original is { } initial
+                ? await ForumUi.SendAsync(JS, $"api/forum/topics/{initial.Topic.Id:D}/edit",
+                    new ForumEditRequest(title, latest, initial.Topic.Title, initial.Body), SlogsJsonSerializerContext.Default.ForumEditRequest)
+                : await ForumUi.SendAsync(JS, "api/forum/topics", new ForumCreateRequest(board, title, latest, relatedLog, pinned),
+                    SlogsJsonSerializerContext.Default.ForumCreateRequest);
+            if (result.Id is Guid id && result.Error is null)
+            {
+                if (original is { EditableTranslations.Count: > 1 })
+                {
+                    edits.Remove(id);
+                    LoadEdition(await Forum.TopicAsync(id, localize: false));
+                    saved = true;
+                }
+                else
+                {
+                    Navigation.NavigateTo(BackUrl == "/forum" ? ForumBoards.TopicPath(id) : BackUrl, forceLoad: Announcement);
+                }
+                return;
+            }
+
+            message = ForumUi.Error(Ui, result.Error);
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

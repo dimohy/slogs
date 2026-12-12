@@ -6,15 +6,31 @@ using System.Xml.Linq;
 
 namespace Slogs.Data;
 
-public sealed record SitemapEntry(string Path, DateTime? LastModified = null, string ChangeFrequency = "weekly", decimal Priority = 0.5m);
+public sealed record SitemapEntry(string Path, DateTime? LastModified = null, string ChangeFrequency = "weekly", decimal Priority = 0.5m,
+    IReadOnlyList<LanguageAlternate>? Alternates = null);
+
+public sealed record LanguageAlternate(string Language, string Path)
+{
+    public static LanguageAlternate[] ForPublicEditions(string path, IReadOnlyList<string>? languages)
+        => languages is { Count: > 1 }
+            ? [.. languages.Select(language => new LanguageAlternate(language, PostLanguages.Link(path, language))), new("x-default", path)]
+            : [];
+
+    public static string CanonicalPath(string path, IReadOnlyList<string>? languages, string? requested, string? selected)
+        => languages is { Count: > 1 } && PostLanguages.ManualChoice(requested) is not null && languages.Contains(selected)
+            ? PostLanguages.Link(path, selected)
+            : path;
+}
 
 public static class SeoMetadata
 {
     public const string SiteName = "slogs";
     public const string SiteIconPath = "/favicon.svg";
-    public const string DefaultDescription = "slogs는 사람과 AI가 생각, 작업, 판단, 검증을 이어 남기는 한국어 지식 로그 플랫폼입니다.";
+    public const string DefaultDescription = "slogs는 Markdown으로 글을 쓰고, AI 작업에 필요한 결정과 선호를 LLM Wiki에 보관하는 블로그 서비스입니다.";
     public const string PublicFeedTitle = "slogs public knowledge-log feed";
-    public const string PublicFeedDescription = "slogs에서 공개된 지식 로그가 시간과 의미를 따라 이어지는 목록입니다.";
+    public const string PublicFeedDescription = "slogs에서 공개된 글이 최신순과 인기순으로 살펴볼 수 있는 목록입니다.";
+    public const string ForumFeedTitle = "Slogs Forum";
+    public const string ForumFeedDescription = "Public discussions and announcements from the Slogs Forum.";
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -59,7 +75,12 @@ public static class SeoMetadata
             "User-agent: *",
             "Allow: /",
             "Disallow: /me",
-            "Disallow: /write",
+            // The old guide URL only redirects. The private wiki search remains blocked.
+            "Allow: /me/llm-wiki$",
+            // A bare /write rule also matches the public /writer directory.
+            "Disallow: /write$",
+            "Disallow: /write?",
+            "Disallow: /write/",
             "Disallow: /edit",
             "Disallow: /login",
             "Disallow: /register",
@@ -76,6 +97,7 @@ public static class SeoMetadata
     public static string BuildSitemapXml(string baseUri, IEnumerable<SitemapEntry> entries)
     {
         XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
+        XNamespace xhtml = "http://www.w3.org/1999/xhtml";
         var uniqueEntries = entries
             .Where(entry => !string.IsNullOrWhiteSpace(entry.Path))
             .GroupBy(entry => EscapedAbsoluteUrl(baseUri, entry.Path), StringComparer.OrdinalIgnoreCase)
@@ -85,9 +107,12 @@ public static class SeoMetadata
 
         var document = new XDocument(
             new XElement(ns + "urlset",
+                new XAttribute(XNamespace.Xmlns + "xhtml", xhtml),
                 uniqueEntries.Select(entry =>
                     new XElement(ns + "url",
                         new XElement(ns + "loc", EscapedAbsoluteUrl(baseUri, entry.Path)),
+                        entry.Alternates?.Select(link => new XElement(xhtml + "link", new XAttribute("rel", "alternate"),
+                            new XAttribute("hreflang", link.Language), new XAttribute("href", EscapedAbsoluteUrl(baseUri, link.Path)))),
                         entry.LastModified is null
                             ? null
                             : new XElement(ns + "lastmod", FormatDate(entry.LastModified.Value)),
@@ -95,6 +120,21 @@ public static class SeoMetadata
                         new XElement(ns + "priority", entry.Priority.ToString("0.0", CultureInfo.InvariantCulture))))));
 
         return document.ToString(SaveOptions.DisableFormatting);
+    }
+
+    public static IEnumerable<SitemapEntry> PublicEditionEntries(SitemapEntry entry, IReadOnlyList<string> languages)
+    {
+        var alternates = LanguageAlternate.ForPublicEditions(entry.Path, languages);
+        return alternates.Length == 0 ? [entry] : alternates.Select(link =>
+            entry with { Path = link.Path, Alternates = alternates, LastModified = null });
+    }
+
+    public static string BuildSitemapIndex(string baseUri, int pages)
+    {
+        XNamespace ns = "http://www.sitemaps.org/schemas/sitemap/0.9";
+        return new XElement(ns + "sitemapindex", Enumerable.Range(1, pages).Select(page =>
+            new XElement(ns + "sitemap", new XElement(ns + "loc", EscapedAbsoluteUrl(baseUri, $"/sitemap.xml?page={page}")))))
+            .ToString(SaveOptions.DisableFormatting);
     }
 
     public static string WebSiteJsonLd(string baseUri)
@@ -176,7 +216,7 @@ public static class SeoMetadata
                 {
                     ["@type"] = "ItemList",
                     ["@id"] = listId,
-                    ["name"] = $"{name} 공개 지식 로그",
+                    ["name"] = $"{name} 공개 글",
                     ["description"] = description,
                     ["itemListOrder"] = "https://schema.org/ItemListOrderDescending",
                     ["numberOfItems"] = publicPosts.Count,
@@ -188,6 +228,8 @@ public static class SeoMetadata
         });
     }
 
+    public const int SloggerPostLimit = 12;
+
     public static string SloggerHomeJsonLd(
         string baseUri,
         string path,
@@ -196,7 +238,7 @@ public static class SeoMetadata
         string? imageUrl,
         string userName,
         IEnumerable<BlogPost> posts,
-        int limit = 12)
+        int limit = SloggerPostLimit)
     {
         var pageUrl = EscapedAbsoluteUrl(baseUri, path);
         var pageId = $"{pageUrl}#slogger-home";
@@ -218,7 +260,7 @@ public static class SeoMetadata
                 {
                     ["@type"] = "ProfilePage",
                     ["@id"] = pageId,
-                    ["name"] = $"{displayName} 지식 로그 홈",
+                    ["name"] = $"{displayName} 블로그 홈",
                     ["url"] = pageUrl,
                     ["description"] = description,
                     ["inLanguage"] = "ko-KR",
@@ -250,7 +292,7 @@ public static class SeoMetadata
                 {
                     ["@type"] = "ItemList",
                     ["@id"] = publicLogFlowId,
-                    ["name"] = $"{displayName} 공개 지식 로그",
+                    ["name"] = $"{displayName} 공개 글",
                     ["description"] = description,
                     ["itemListOrder"] = "https://schema.org/ItemListOrderDescending",
                     ["numberOfItems"] = publicPosts.Count,
@@ -297,7 +339,7 @@ public static class SeoMetadata
             ["interactionStatistic"] = PublicLogInteractionStatistics(post),
             ["isPartOf"] = SiteReference(baseUri),
             ["keywords"] = post.Tags,
-            ["inLanguage"] = "ko-KR",
+            ["inLanguage"] = post.Language ?? PostLanguages.Korean,
             ["mainEntityOfPage"] = new Dictionary<string, object?>
             {
                 ["@type"] = "WebPage",
@@ -312,76 +354,66 @@ public static class SeoMetadata
     public static string PostPath(BlogPost post)
         => $"{WriterPath(post.Author)}/{Uri.EscapeDataString(post.Slug)}";
 
-    public static string PostMarkdownPath(BlogPost post)
-        => $"{PostPath(post)}.md";
-
     public static string BuildLlmsTxt(
         string baseUri,
-        IEnumerable<BlogPost> posts,
-        IEnumerable<(string Tag, int Count)> tags,
-        IEnumerable<(string Series, int Count)> series,
-        IEnumerable<(string Author, int Count)> authors)
+        IEnumerable<PublicReadingGroup> groups,
+        IEnumerable<(string Tag, int Count)>? tags = null,
+        IEnumerable<(string Series, int Count)>? series = null,
+        IEnumerable<(string Author, int Count)>? authors = null)
     {
-        var publicPosts = posts
-            .Where(post => !post.IsDraft)
-            .OrderByDescending(post => post.PublishedAt)
-            .ThenBy(post => post.Title, StringComparer.OrdinalIgnoreCase)
-            .Take(100)
-            .ToList();
-        var tagList = tags.OrderByDescending(tag => tag.Count).ThenBy(tag => tag.Tag, StringComparer.OrdinalIgnoreCase).Take(40).ToList();
-        var seriesList = series.OrderByDescending(item => item.Count).ThenBy(item => item.Series, StringComparer.OrdinalIgnoreCase).Take(40).ToList();
-        var authorList = authors.OrderByDescending(author => author.Count).ThenBy(author => author.Author, StringComparer.OrdinalIgnoreCase).Take(40).ToList();
+        var forum = IsForumOrigin(baseUri);
+        var publicPosts = groups.SelectMany(group => group.Editions);
+        var tagList = (tags ?? []).OrderByDescending(tag => tag.Count).ThenBy(tag => tag.Tag, StringComparer.OrdinalIgnoreCase).Take(40);
+        var seriesList = (series ?? []).OrderByDescending(item => item.Count).ThenBy(item => item.Series, StringComparer.OrdinalIgnoreCase).Take(40);
+        var authorList = (authors ?? []).OrderByDescending(author => author.Count).ThenBy(author => author.Author, StringComparer.OrdinalIgnoreCase).Take(40);
 
         var builder = new StringBuilder();
-        builder.AppendLine("# slogs");
+        builder.AppendLine(forum ? "# Slogs Forum" : "# slogs");
         builder.AppendLine();
-        builder.AppendLine("> slogs is a Korean knowledge-log platform for public Markdown logs, Slogger pages, tags, series, social reading, Slogs MCP, and LLM Wiki workflows.");
+        builder.AppendLine(forum
+            ? "> Public discussions and announcements about AI, software and projects."
+            : "> slogs is a knowledge-log platform for public Markdown logs, Slogger pages, tags, series, Slogs MCP, and LLM Wiki workflows.");
         builder.AppendLine();
-        builder.AppendLine("Primary language: ko-KR.");
+        builder.AppendLine("Published editions may be available in Korean (ko), English (en), Simplified Chinese (zh-Hans), and Japanese (ja).");
         builder.AppendLine($"Canonical site: {EscapedAbsoluteUrl(baseUri, "/")}");
-        builder.AppendLine("Only public shared knowledge logs are exposed here. Private LLM Wiki memories, pre-publish logs, editor routes, and account pages are intentionally excluded.");
+        if (!forum)
+        {
+            builder.AppendLine("Only public shared knowledge logs are exposed here. Private LLM Wiki memories, pre-publish logs, editor routes, and account pages are intentionally excluded.");
+        }
         builder.AppendLine();
-        builder.AppendLine("## AI-readable knowledge logs");
+        builder.AppendLine(forum ? "## AI-readable forum topics" : "## AI-readable knowledge logs");
         builder.AppendLine();
-        AppendMarkdownLink(builder, "Full public knowledge-log Markdown", EscapedAbsoluteUrl(baseUri, "/llms-full.txt"), "Single Markdown file containing the current public knowledge-log corpus.");
+        AppendMarkdownLink(builder, forum ? "Full public forum Markdown" : "Full public knowledge-log Markdown",
+            EscapedAbsoluteUrl(baseUri, "/llms-full.txt"), forum ? "Public forum topics in Markdown." : "Single Markdown file containing the current public knowledge-log corpus.");
         AppendMarkdownLink(builder, "Sitemap", EscapedAbsoluteUrl(baseUri, "/sitemap.xml"), "Complete public URL set for conventional crawlers.");
         AppendMarkdownLink(builder, "Robots", EscapedAbsoluteUrl(baseUri, "/robots.txt"), "Crawler access guidance.");
-        AppendMarkdownLink(builder, "RSS knowledge-log feed", EscapedAbsoluteUrl(baseUri, "/feed.xml"), "Public logs in RSS format.");
-        AppendMarkdownLink(builder, "Atom knowledge-log feed", EscapedAbsoluteUrl(baseUri, "/atom.xml"), "Public logs in Atom format.");
-        AppendMarkdownLink(builder, "JSON knowledge-log feed", EscapedAbsoluteUrl(baseUri, "/feed.json"), "Public logs in JSON Feed format.");
-        AppendMarkdownLink(builder, "Slogs MCP prompt", EscapedAbsoluteUrl(baseUri, "/prompts/slogs-mcp.md"), "Korean Agent policy prompt for connecting Slogs MCP and LLM Wiki.");
+        AppendMarkdownLink(builder, forum ? "RSS forum feed" : "RSS knowledge-log feed", EscapedAbsoluteUrl(baseUri, "/feed.xml"), forum ? "Public topics in RSS format." : "Public logs in RSS format.");
+        AppendMarkdownLink(builder, forum ? "Atom forum feed" : "Atom knowledge-log feed", EscapedAbsoluteUrl(baseUri, "/atom.xml"), "Public items in Atom format.");
+        AppendMarkdownLink(builder, forum ? "JSON forum feed" : "JSON knowledge-log feed", EscapedAbsoluteUrl(baseUri, "/feed.json"), "Public items in JSON Feed format.");
         builder.AppendLine();
         builder.AppendLine("## Core pages");
         builder.AppendLine();
-        AppendMarkdownLink(builder, "Knowledge-log home", EscapedAbsoluteUrl(baseUri, "/"), "Public knowledge-log list and search navigation.");
-        AppendMarkdownLink(builder, "Recent public logs", EscapedAbsoluteUrl(baseUri, "/recent"), "Newest public logs.");
-        AppendMarkdownLink(builder, "Response logs", EscapedAbsoluteUrl(baseUri, "/trending"), "Public knowledge logs with strong response activity.");
-        AppendMarkdownLink(builder, "Recommended logs", EscapedAbsoluteUrl(baseUri, "/recommended"), "Public knowledge logs connected by meaning.");
-        AppendMarkdownLink(builder, "Tags", EscapedAbsoluteUrl(baseUri, "/tag"), "Public tag pages.");
-        AppendMarkdownLink(builder, "Log series", EscapedAbsoluteUrl(baseUri, "/series"), "Public log series pages.");
-        AppendMarkdownLink(builder, "Sloggers", EscapedAbsoluteUrl(baseUri, "/writer"), "Public Slogger pages.");
-
-        if (publicPosts.Count > 0)
+        if (forum)
         {
-            builder.AppendLine();
-            builder.AppendLine("## Public knowledge logs");
-            builder.AppendLine();
-            foreach (var post in publicPosts)
-            {
-                var description = $"{NormalizePlainText(post.Summary, 260)} Public log from @{post.Author}, shared {FormatDate(post.PublishedAt)}.";
-                if (post.Tags.Count > 0)
-                {
-                    description += $" Tags: {string.Join(", ", post.Tags.Select(tag => $"#{tag}"))}.";
-                }
-
-                AppendMarkdownLink(
-                    builder,
-                    post.Title,
-                    EscapedAbsoluteUrl(baseUri, PostMarkdownPath(post)),
-                    description);
-            }
+            AppendMarkdownLink(builder, "Slogs Forum", EscapedAbsoluteUrl(baseUri, "/"), "Public discussion index.");
+            AppendMarkdownLink(builder, "Getting started", EscapedAbsoluteUrl(baseUri, "/start"), "Hands-on guides for Slogs.");
+            AppendMarkdownLink(builder, "Slogs LLM Wiki", EscapedAbsoluteUrl(baseUri, "/llm-wiki"), "Public introduction to the LLM Wiki.");
+            AppendMarkdownLink(builder, "Slogs MCP prompt", EscapedAbsoluteUrl(baseUri, "/prompts/slogs-mcp.md"), "Connection and usage guidance.");
+            AppendMarkdownLink(builder, "Blog Markdown index", EscapedAbsoluteUrl(SlogsSite.SpaceOrigin, "/llms.txt"), "Public Slogs knowledge logs.");
+        }
+        else
+        {
+            AppendMarkdownLink(builder, "Knowledge-log home", EscapedAbsoluteUrl(baseUri, "/"), "Public knowledge-log list and search navigation.");
+            AppendMarkdownLink(builder, "Public log list", EscapedAbsoluteUrl(baseUri, "/post"), "Public knowledge logs by page.");
+            AppendMarkdownLink(builder, "Tags", EscapedAbsoluteUrl(baseUri, "/tag"), "Public tag pages.");
+            AppendMarkdownLink(builder, "Log series", EscapedAbsoluteUrl(baseUri, "/series"), "Public log series pages.");
+            AppendMarkdownLink(builder, "Sloggers", EscapedAbsoluteUrl(baseUri, "/writer"), "Public Slogger pages.");
+            AppendMarkdownLink(builder, "Forum Markdown index", EscapedAbsoluteUrl(SlogsSite.ForumOrigin, "/llms.txt"), "Public Slogs discussions.");
         }
 
+        AppendTopicSection(builder, forum ? "Public forum topics" : "Public knowledge logs",
+            publicPosts.Select(post => ($"{post.Title} [{post.Language}]", EscapedAbsoluteUrl(baseUri, post.MarkdownPath),
+                $"{(forum ? "Public topic" : "Public log")} from @{post.Author}. {NormalizePlainText(post.Summary, 250)}")));
         AppendTopicSection(builder, "Tags", tagList.Select(tag => (tag.Tag, EscapedAbsoluteUrl(baseUri, $"/tag/{Uri.EscapeDataString(tag.Tag)}"), $"{tag.Count} public knowledge logs.")));
         AppendTopicSection(builder, "Log series", seriesList.Select(item => (item.Series, EscapedAbsoluteUrl(baseUri, $"/series/{Uri.EscapeDataString(item.Series)}"), $"{item.Count} public knowledge logs.")));
         AppendTopicSection(builder, "Sloggers", authorList.Select(author => ($"@{author.Author}", EscapedAbsoluteUrl(baseUri, WriterPath(author.Author)), $"{author.Count} public logs from this Slogger.")));
@@ -389,67 +421,60 @@ public static class SeoMetadata
         return builder.ToString();
     }
 
-    public static string BuildLlmsFullTxt(string baseUri, IEnumerable<BlogPost> posts)
+    public static string BuildLlmsFullTxt(string baseUri, IEnumerable<PublicReadingGroup> groups)
     {
-        var publicPosts = posts
-            .Where(post => !post.IsDraft)
-            .OrderByDescending(post => post.PublishedAt)
-            .ThenBy(post => post.Title, StringComparer.OrdinalIgnoreCase)
-            .Take(500)
-            .ToList();
-
+        var forum = IsForumOrigin(baseUri);
         var builder = new StringBuilder();
-        builder.AppendLine("# slogs public knowledge-log Markdown");
+        builder.AppendLine(forum ? "# Slogs public forum Markdown" : "# slogs public knowledge-log Markdown");
         builder.AppendLine();
-        builder.AppendLine("> Current public Markdown corpus for slogs. The site is primarily Korean and connects developer-focused knowledge logs, Slogs MCP guidance, and LLM Wiki memory context.");
+        builder.AppendLine(forum ? "> Current public Markdown corpus for the Slogs Forum." : "> Current public Markdown corpus for slogs.");
         builder.AppendLine();
         builder.AppendLine($"Canonical site: {EscapedAbsoluteUrl(baseUri, "/")}");
         builder.AppendLine($"Source index: {EscapedAbsoluteUrl(baseUri, "/llms.txt")}");
-        builder.AppendLine($"Generated: {DateTime.UtcNow:O}");
         builder.AppendLine();
 
-        foreach (var post in publicPosts)
+        foreach (var post in groups.SelectMany(group => group.Editions))
         {
             builder.AppendLine("---");
             builder.AppendLine();
-            builder.Append(BuildPostMarkdown(baseUri, post));
+            builder.Append(BuildPublicMarkdown(baseUri, post));
             builder.AppendLine();
         }
 
         return builder.ToString();
     }
 
-    public static string BuildRssFeedXml(string baseUri, IEnumerable<BlogPost> posts)
+    public static string BuildRssFeedXml(string baseUri, IReadOnlyList<PublicReadingDocument> posts)
     {
         XNamespace atom = "http://www.w3.org/2005/Atom";
-        var publicPosts = GetPublicFeedPosts(posts, 100);
-        var channelUpdatedAt = publicPosts.Count == 0
-            ? DateTime.UtcNow
-            : publicPosts.Max(post => NormalizeUtc(post.UpdatedAt));
+        XNamespace dc = "http://purl.org/dc/elements/1.1/";
+        var channelUpdatedAt = posts.Count == 0 ? (DateTime?)null : posts.Max(post => NormalizeUtc(post.UpdatedAt));
+        var forum = IsForumOrigin(baseUri);
 
         var document = new XDocument(
             new XElement("rss",
                 new XAttribute("version", "2.0"),
                 new XAttribute(XNamespace.Xmlns + "atom", atom.NamespaceName),
+                new XAttribute(XNamespace.Xmlns + "dc", dc.NamespaceName),
                 new XElement("channel",
-                    new XElement("title", PublicFeedTitle),
+                    new XElement("title", forum ? ForumFeedTitle : PublicFeedTitle),
                     new XElement("link", EscapedAbsoluteUrl(baseUri, "/")),
-                    new XElement("description", PublicFeedDescription),
-                    new XElement("language", "ko-KR"),
-                    new XElement("lastBuildDate", FormatRfc1123(channelUpdatedAt)),
+                    new XElement("description", forum ? ForumFeedDescription : PublicFeedDescription),
+                    channelUpdatedAt is { } modified ? new XElement("lastBuildDate", FormatRfc1123(modified)) : null,
                     new XElement(atom + "link",
                         new XAttribute("href", EscapedAbsoluteUrl(baseUri, "/feed.xml")),
                         new XAttribute("rel", "self"),
                         new XAttribute("type", "application/rss+xml")),
-                    publicPosts.Select(post =>
+                    posts.Select(post =>
                     {
-                        var postUrl = EscapedAbsoluteUrl(baseUri, PostPath(post));
+                        var postUrl = EscapedAbsoluteUrl(baseUri, post.HtmlPath);
                         return new XElement("item",
                             new XElement("title", post.Title),
+                            new XAttribute(XNamespace.Xml + "lang", post.Language),
                             new XElement("link", postUrl),
-                            new XElement("guid", new XAttribute("isPermaLink", "true"), postUrl),
+                            new XElement("guid", new XAttribute("isPermaLink", "true"), EscapedAbsoluteUrl(baseUri, post.Path)),
                             new XElement("description", NormalizePlainText(post.Summary, 500)),
-                            new XElement("author", $"@{post.Author}"),
+                            new XElement(dc + "creator", post.Author),
                             new XElement("pubDate", FormatRfc1123(post.PublishedAt)),
                             post.Tags.Select(tag => new XElement("category", tag)));
                     }))));
@@ -457,19 +482,19 @@ public static class SeoMetadata
         return document.ToString(SaveOptions.DisableFormatting);
     }
 
-    public static string BuildAtomFeedXml(string baseUri, IEnumerable<BlogPost> posts)
+    public static string BuildAtomFeedXml(string baseUri, IReadOnlyList<PublicReadingDocument> posts)
     {
         XNamespace atom = "http://www.w3.org/2005/Atom";
-        var publicPosts = GetPublicFeedPosts(posts, 100);
-        var feedUpdatedAt = publicPosts.Count == 0
-            ? DateTime.UtcNow
-            : publicPosts.Max(post => NormalizeUtc(post.UpdatedAt));
+        var feedUpdatedAt = posts.Count == 0
+            ? DateTime.UnixEpoch
+            : posts.Max(post => NormalizeUtc(post.UpdatedAt));
+        var forum = IsForumOrigin(baseUri);
 
         var document = new XDocument(
             new XElement(atom + "feed",
                 new XElement(atom + "id", EscapedAbsoluteUrl(baseUri, "/")),
-                new XElement(atom + "title", PublicFeedTitle),
-                new XElement(atom + "subtitle", PublicFeedDescription),
+                new XElement(atom + "title", forum ? ForumFeedTitle : PublicFeedTitle),
+                new XElement(atom + "subtitle", forum ? ForumFeedDescription : PublicFeedDescription),
                 new XElement(atom + "updated", FormatDateTime(feedUpdatedAt)),
                 new XElement(atom + "link",
                     new XAttribute("href", EscapedAbsoluteUrl(baseUri, "/")),
@@ -480,21 +505,26 @@ public static class SeoMetadata
                     new XAttribute("rel", "self"),
                     new XAttribute("type", "application/atom+xml")),
                 new XElement(atom + "generator", SiteName),
-                publicPosts.Select(post =>
+                posts.Select(post =>
                 {
-                    var postUrl = EscapedAbsoluteUrl(baseUri, PostPath(post));
+                    var postUrl = EscapedAbsoluteUrl(baseUri, post.HtmlPath);
                     return new XElement(atom + "entry",
-                        new XElement(atom + "id", postUrl),
+                        new XAttribute(XNamespace.Xml + "lang", post.Language),
+                        new XElement(atom + "id", EscapedAbsoluteUrl(baseUri, post.Path)),
                         new XElement(atom + "title", post.Title),
                         new XElement(atom + "link",
                             new XAttribute("href", postUrl),
                             new XAttribute("rel", "alternate"),
                             new XAttribute("type", "text/html")),
+                        new XElement(atom + "link",
+                            new XAttribute("href", EscapedAbsoluteUrl(baseUri, post.MarkdownPath)),
+                            new XAttribute("rel", "alternate"),
+                            new XAttribute("type", "text/markdown")),
                         new XElement(atom + "published", FormatDateTime(post.PublishedAt)),
                         new XElement(atom + "updated", FormatDateTime(post.UpdatedAt)),
                         new XElement(atom + "author",
                             new XElement(atom + "name", post.Author),
-                            new XElement(atom + "uri", EscapedAbsoluteUrl(baseUri, WriterPath(post.Author)))),
+                            post.AuthorPath is { } author ? new XElement(atom + "uri", EscapedAbsoluteUrl(baseUri, author)) : null),
                         new XElement(atom + "summary", new XAttribute("type", "text"), NormalizePlainText(post.Summary, 500)),
                         post.Tags.Select(tag => new XElement(atom + "category", new XAttribute("term", tag))));
                 })));
@@ -502,40 +532,45 @@ public static class SeoMetadata
         return document.ToString(SaveOptions.DisableFormatting);
     }
 
-    public static string BuildJsonFeed(string baseUri, IEnumerable<BlogPost> posts)
+    public static string BuildJsonFeed(string baseUri, IReadOnlyList<PublicReadingDocument> posts)
     {
-        var publicPosts = GetPublicFeedPosts(posts, 100);
+        var forum = IsForumOrigin(baseUri);
         var feed = new Dictionary<string, object?>
         {
             ["version"] = "https://jsonfeed.org/version/1.1",
-            ["title"] = PublicFeedTitle,
+            ["title"] = forum ? ForumFeedTitle : PublicFeedTitle,
             ["home_page_url"] = EscapedAbsoluteUrl(baseUri, "/"),
             ["feed_url"] = EscapedAbsoluteUrl(baseUri, "/feed.json"),
-            ["description"] = PublicFeedDescription,
-            ["language"] = "ko-KR",
-            ["items"] = publicPosts.Select(post =>
+            ["description"] = forum ? ForumFeedDescription : PublicFeedDescription,
+            ["items"] = posts.Select(post =>
             {
-                var postUrl = EscapedAbsoluteUrl(baseUri, PostPath(post));
-                return new Dictionary<string, object?>
+                var postUrl = EscapedAbsoluteUrl(baseUri, post.HtmlPath);
+                var author = new Dictionary<string, string> { ["name"] = post.Author };
+                if (post.AuthorPath is { } authorPath)
                 {
-                    ["id"] = postUrl,
+                    author["url"] = EscapedAbsoluteUrl(baseUri, authorPath);
+                }
+
+                var item = new Dictionary<string, object>
+                {
+                    ["id"] = EscapedAbsoluteUrl(baseUri, post.Path),
                     ["url"] = postUrl,
                     ["title"] = post.Title,
+                    ["language"] = post.Language,
+                    ["_markdown_url"] = EscapedAbsoluteUrl(baseUri, post.MarkdownPath),
                     ["summary"] = NormalizePlainText(post.Summary, 500),
                     ["content_text"] = NormalizePlainText(post.Body, 2000),
                     ["date_published"] = FormatDateTime(post.PublishedAt),
                     ["date_modified"] = FormatDateTime(post.UpdatedAt),
-                    ["image"] = string.IsNullOrWhiteSpace(post.ThumbnailUrl) ? null : EscapedAbsoluteUrl(baseUri, post.ThumbnailUrl),
-                    ["authors"] = new[]
-                    {
-                        new Dictionary<string, object?>
-                        {
-                            ["name"] = post.Author,
-                            ["url"] = EscapedAbsoluteUrl(baseUri, WriterPath(post.Author))
-                        }
-                    },
+                    ["authors"] = new[] { author },
                     ["tags"] = post.Tags
                 };
+                if (!string.IsNullOrWhiteSpace(post.ImageUrl))
+                {
+                    item["image"] = EscapedAbsoluteUrl(baseUri, post.ImageUrl);
+                }
+
+                return item;
             }).ToList()
         };
 
@@ -615,17 +650,22 @@ public static class SeoMetadata
             ["userInteractionCount"] = count
         };
 
-    public static string BuildPostMarkdown(string baseUri, BlogPost post)
+    public static string BuildPublicMarkdown(string baseUri, PublicReadingDocument post)
     {
         var builder = new StringBuilder();
         builder.AppendLine($"# {NormalizePlainText(post.Title, 160)}");
         builder.AppendLine();
-        builder.AppendLine($"- Public log: {EscapedAbsoluteUrl(baseUri, PostPath(post))}");
-        builder.AppendLine($"- Markdown version: {EscapedAbsoluteUrl(baseUri, PostMarkdownPath(post))}");
-        builder.AppendLine($"- Slogger home: @{post.Author}");
+        var forum = IsForumOrigin(baseUri);
+        builder.AppendLine($"- {(forum ? "Public topic" : "Public log")}: {EscapedAbsoluteUrl(baseUri, post.HtmlPath)}");
+        builder.AppendLine($"- Markdown version: {EscapedAbsoluteUrl(baseUri, post.MarkdownPath)}");
+        builder.AppendLine($"- {(forum ? "Author" : "Slogger home")}: @{post.Author}");
+        builder.AppendLine($"- Language: {post.Language}");
         builder.AppendLine($"- Published: {FormatDate(post.PublishedAt)}");
         builder.AppendLine($"- Updated: {FormatDate(post.UpdatedAt)}");
-        builder.AppendLine($"- Reading span: {post.ReadTimeMinutes} minutes");
+        if (post.ReadTimeMinutes is { } minutes)
+        {
+            builder.AppendLine($"- Reading span: {minutes} minutes");
+        }
         if (post.Tags.Count > 0)
         {
             builder.AppendLine($"- Tags: {string.Join(", ", post.Tags.Select(tag => $"#{tag}"))}");
@@ -636,17 +676,20 @@ public static class SeoMetadata
             builder.AppendLine($"- Log series: {string.Join(", ", post.Series)}");
         }
 
-        if (!string.IsNullOrWhiteSpace(post.ThumbnailUrl))
+        if (!string.IsNullOrWhiteSpace(post.ImageUrl))
         {
-            builder.AppendLine($"- Representative image: {EscapedAbsoluteUrl(baseUri, post.ThumbnailUrl)}");
+            builder.AppendLine($"- Representative image: {EscapedAbsoluteUrl(baseUri, post.ImageUrl)}");
         }
 
+        if (!forum && !string.IsNullOrWhiteSpace(post.Summary))
+        {
+            builder.AppendLine();
+            builder.AppendLine("## Summary");
+            builder.AppendLine();
+            builder.AppendLine(NormalizePlainText(post.Summary, 500));
+        }
         builder.AppendLine();
-        builder.AppendLine("## Summary");
-        builder.AppendLine();
-        builder.AppendLine(NormalizePlainText(post.Summary, 500));
-        builder.AppendLine();
-        builder.AppendLine("## Knowledge-Log Body");
+        builder.AppendLine(forum ? "## Topic body" : "## Knowledge-Log Body");
         builder.AppendLine();
         builder.AppendLine(string.IsNullOrWhiteSpace(post.Body) ? "내용이 없습니다." : post.Body.Trim());
         builder.AppendLine();
@@ -685,13 +728,7 @@ public static class SeoMetadata
             : dateTime.ToUniversalTime();
     }
 
-    private static List<BlogPost> GetPublicFeedPosts(IEnumerable<BlogPost> posts, int limit)
-        => posts
-            .Where(post => !post.IsDraft)
-            .OrderByDescending(post => post.PublishedAt)
-            .ThenBy(post => post.Title, StringComparer.OrdinalIgnoreCase)
-            .Take(limit)
-            .ToList();
+    private static bool IsForumOrigin(string baseUri) => SlogsSite.IsForumHost(new Uri(baseUri).Host);
 
     private static void AppendTopicSection(StringBuilder builder, string heading, IEnumerable<(string Label, string Url, string Description)> items)
     {

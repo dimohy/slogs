@@ -1,0 +1,27 @@
+<div class="slogs-theme-toggle @Class" role="radiogroup" aria-label="@(Ui["화면 테마"])">
+    @foreach (var option in Options)
+    {
+        <label class="slogs-theme-toggle__option" title="@Ui[option.Label]">
+            <input type="radio" class="sr-only" name="@GroupName" value="@option.Value"
+                   checked="@(Theme == option.Value)" @onchange="() => ThemeChanged.InvokeAsync(option.Value)" />
+            <span class="slogs-theme-toggle__face">
+                <SlogsIcon Name="@option.Icon" />
+                <span class="sr-only">@Ui[option.Label]</span>
+            </span>
+        </label>
+    }
+</div>
+
+@code {
+    private static readonly (string Value, string Label, string Icon)[] Options =
+    [
+        ("system", "시스템", "monitor"),
+        ("light", "라이트", "sun"),
+        ("dark", "다크", "moon")
+    ];
+
+    [Parameter] public string? Class { get; set; }
+    [Parameter, EditorRequired] public string GroupName { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Theme { get; set; } = "system";
+    [Parameter, EditorRequired] public EventCallback<string> ThemeChanged { get; set; }
+}

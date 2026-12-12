@@ -1,0 +1,19 @@
+<nav class="slogs-admin-nav" aria-label="@Ui["관리 메뉴"]">
+    <a href="@AdminDestinations.Home" aria-current="@(Active == AdminDestinations.Home ? "page" : null)">@Ui["관리 홈"]</a>
+    @foreach (var section in AdminDestinations.Sections)
+    {
+        <div class="slogs-admin-nav-group">
+            <span>@Ui[section.Title]</span>
+            <ul>
+                @foreach (var item in section.Destinations)
+                {
+                    <li><a href="@item.Path" aria-current="@(Active == item.Id ? "page" : null)">@Ui[item.Title]</a></li>
+                }
+            </ul>
+        </div>
+    }
+</nav>
+
+@code {
+    [Parameter, EditorRequired] public string Active { get; set; } = string.Empty;
+}

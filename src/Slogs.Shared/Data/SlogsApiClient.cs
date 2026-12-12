@@ -40,11 +40,13 @@ public sealed class SlogsApiClient
     public async Task<IReadOnlyList<BlogPost>> SearchPostsAsync(string? query)
         => backend is not null ? await backend.SearchPostsAsync(query) : await GetJsonAsync<List<BlogPost>>($"api/posts/search?q={Escape(query)}") ?? [];
 
-    public async Task<BlogPost?> GetBySlugAsync(string slug)
-        => backend is not null ? await backend.GetBySlugAsync(slug) : await GetJsonAsync<BlogPost>($"api/posts/{EscapePath(slug)}");
+    public async Task<BlogPost?> GetBySlugAsync(string slug, bool localize = false, string? language = null)
+        => backend is not null ? await backend.GetBySlugAsync(slug, localize, language)
+            : await GetJsonAsync<BlogPost>($"api/posts/{EscapePath(slug)}?localize={localize}&lang={Uri.EscapeDataString(language ?? "")}");
 
-    public async Task<BlogPost?> GetBySlugForReadAsync(string slug)
-        => backend is not null ? await backend.GetBySlugForReadAsync(slug) : await GetJsonAsync<BlogPost>($"api/posts/{EscapePath(slug)}/read");
+    public async Task<BlogPost?> GetBySlugForReadAsync(string slug, string? language = null)
+        => backend is not null ? await backend.GetBySlugForReadAsync(slug, language)
+            : await GetJsonAsync<BlogPost>(PostLanguages.Link($"api/posts/{EscapePath(slug)}/read", language));
 
     public async Task<BlogPost?> UpdatePostAsync(string slug, string userName, string title, string summary, string body, string tags, string? series, string? thumbnailUrl = null, bool? isDraft = null, string? newSlug = null)
     {
@@ -157,11 +159,6 @@ public sealed class SlogsApiClient
 
     public async Task<IReadOnlyList<string>> GetSeriesAsync(int topCount)
         => backend is not null ? await backend.GetSeriesAsync(topCount) : await GetJsonAsync<List<string>>($"api/series/names?topCount={topCount}") ?? [];
-
-    public async Task<IReadOnlyList<PublicSkillSummary>> GetPublicSkillsAsync(string? query = null, int limit = 24)
-        => backend is not null
-            ? await backend.GetPublicSkillsAsync(query, limit)
-            : await GetJsonAsync<List<PublicSkillSummary>>($"api/skills?q={Escape(query)}&limit={limit}") ?? [];
 
     public async Task<IReadOnlyList<BlogPost>> GetBySeriesAsync(string series)
         => backend is not null ? await backend.GetBySeriesAsync(series) : await GetJsonAsync<List<BlogPost>>($"api/series/{EscapePath(series)}/posts") ?? [];
@@ -451,6 +448,34 @@ public sealed class SlogsApiClient
             request);
     }
 
+    public async Task<LlmWikiAttachmentResponse?> AddLlmWikiAttachmentAsync(string userName, Guid entryId, LlmWikiAttachmentUploadRequest request)
+    {
+        if (backend is not null) return await backend.AddLlmWikiAttachmentAsync(userName, entryId, request);
+        using var message = CreateRequest(HttpMethod.Post, $"api/llm-wiki/entries/{entryId}/attachments");
+        message.Content = JsonContent.Create(request, jsonTypeInfo: GetJsonTypeInfo<LlmWikiAttachmentUploadRequest>());
+        using var response = await httpClient.SendAsync(message);
+        if (response.StatusCode == HttpStatusCode.BadRequest)
+            throw new InvalidOperationException(await ReadApiErrorCodeAsync(response) ?? "WIKI_TEMPLATE_UPLOAD_REJECTED");
+        return await ReadJsonAsync<LlmWikiAttachmentResponse>(response);
+    }
+
+    public async Task<bool> DeleteLlmWikiAttachmentAsync(string userName, Guid entryId, Guid attachmentId)
+    {
+        if (backend is not null) return await backend.DeleteLlmWikiAttachmentAsync(userName, entryId, attachmentId);
+        using var response = await httpClient.DeleteAsync($"api/llm-wiki/entries/{entryId}/attachments/{attachmentId}");
+        if (response.StatusCode == HttpStatusCode.NotFound) return false;
+        response.EnsureSuccessStatusCode();
+        return true;
+    }
+
+    public async Task<SlogsMcpPolicyPromptResponse> GetMcpPolicyPromptAsync()
+        => backend is not null ? await backend.GetMcpPolicyPromptAsync() : await GetJsonAsync<SlogsMcpPolicyPromptResponse>("api/mcp/policy-prompt") ?? throw new InvalidOperationException("정책을 읽지 못했습니다.");
+
+    public async Task<IReadOnlyList<PublicSkillSummary>> GetPublicSkillsAsync(string? query = null, int limit = 24)
+        => backend is not null ? await backend.GetPublicSkillsAsync(query, limit)
+            : await httpClient.GetFromJsonAsync($"api/skills?q={Escape(query)}&limit={limit}", SlogsJsonSerializerContext.Default.ListPublicSkillSummary)
+                ?? throw new JsonException("Expected an array from the public skills catalog.");
+
     public async Task<string> GetLlmWikiLlmsTextAsync(string userName, int limit = 50)
     {
         if (backend is not null)
@@ -467,17 +492,6 @@ public sealed class SlogsApiClient
 
         response.EnsureSuccessStatusCode();
         return await response.Content.ReadAsStringAsync();
-    }
-
-    public async Task<SlogsMcpPolicyPromptResponse> GetMcpPolicyPromptAsync()
-    {
-        if (backend is not null)
-        {
-            return await backend.GetMcpPolicyPromptAsync();
-        }
-
-        return await GetJsonAsync<SlogsMcpPolicyPromptResponse>("api/mcp-policy-prompt")
-            ?? throw new InvalidOperationException("Slogs MCP 정책 프롬프트를 불러오지 못했습니다.");
     }
 
     public async Task<IReadOnlyList<LlmWikiTokenResponse>> GetLlmWikiTokensAsync(string userName)

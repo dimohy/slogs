@@ -1,5 +1,5 @@
-<div class="@Class" aria-label="로그 목록 정보">
-    <span class="post-log-card__signal post-log-card__signal--primary">@(Post.IsDraft ? "게시전 로그" : "공개 로그")</span>
+<div class="@Class" aria-label="글 목록 정보">
+    <span class="post-log-card__signal post-log-card__signal--primary">@(Post.IsDraft ? Ui["초안"] : Ui["공개 글"])</span>
     @if (Post.Series.Count > 0)
     {
         <a class="post-log-card__signal"

@@ -8,6 +8,9 @@ public static class PostNavigationUrlBuilder
     public const string GlobalMenuContext = "global";
     public const string PersonalMenuContext = "personal";
 
+    public static string? PublicListMenuContext(AuthUser? viewer)
+        => viewer is null ? null : GlobalMenuContext;
+
     public static string BuildPostUrl(BlogPost post, string? menuContext = null, string? fragment = null)
     {
         var path = post.IsDraft
@@ -28,7 +31,7 @@ public static class PostNavigationUrlBuilder
         var normalizedMenuContext = NormalizeMenuContext(menuContext);
         var query = string.IsNullOrWhiteSpace(normalizedMenuContext)
             ? string.Empty
-            : $"?{MenuContextQueryName}={Uri.EscapeDataString(normalizedMenuContext)}";
+            : $"{(path.Contains('?') ? '&' : '?')}{MenuContextQueryName}={Uri.EscapeDataString(normalizedMenuContext)}";
         var hash = string.IsNullOrWhiteSpace(fragment)
             ? string.Empty
             : $"#{Uri.EscapeDataString(fragment.Trim().TrimStart('#'))}";

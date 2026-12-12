@@ -1,0 +1,12 @@
+@if (Notice is not null)
+{
+    <aside class="forum-notice" aria-label="@(Ui["운영 공지"])">
+        <span>@(Ui["운영 공지"])</span>
+        <a href="@ForumBoards.TopicPath(Notice.Id)">@Notice.Title <span aria-hidden="true">→</span></a>
+    </aside>
+}
+
+@code {
+    [Parameter]
+    public ForumNotice? Notice { get; set; }
+}

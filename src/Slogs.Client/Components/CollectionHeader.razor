@@ -1,0 +1,49 @@
+<div class="slogs-collection-heading">
+    <h1>@Title</h1>
+    <span role="status">@CountText</span>
+</div>
+
+<div class="slogs-collection-tools">
+    <nav class="forum-sort" aria-label="@Ui["정렬"]">
+        @if (NameSortLabel is not null)
+        {
+            <a href="@SortUrl(null)" aria-current="@Current(Sort != "name")">@Ui["글 많은 순"]</a>
+            <a href="@SortUrl("name")" aria-current="@Current(Sort == "name")">@NameSortLabel</a>
+        }
+        else
+        {
+            <a href="@SortUrl(null)" aria-current="@Current(Sort is null or "latest")">@Ui["최신순"]</a>
+            <a href="@SortUrl("popular")" aria-current="@Current(Sort == "popular")">@Ui["인기순"]</a>
+            <a href="@SortUrl("updated")" aria-current="@Current(Sort == "updated")">@Ui["수정일순"]</a>
+        }
+    </nav>
+    @if (SearchLabel is not null)
+    {
+        <form class="forum-search" role="search" method="get" action="@Path" data-enhance-nav="false">
+            <input type="search" name="q" value="@Query" aria-label="@SearchLabel" placeholder="@SearchLabel" />
+            @if (Sort is not null)
+            {
+                <input type="hidden" name="sort" value="@Sort" />
+            }
+            <button type="submit">@Ui["검색"]</button>
+            @if (!string.IsNullOrWhiteSpace(Query))
+            {
+                <a class="slogs-clear-search" href="@ListQueryUrlBuilder.Build(Path, Sort, null, 1, 1)"
+                   aria-label="@Ui["검색 초기화"]" title="@Ui["검색 초기화"]">×</a>
+            }
+        </form>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Path { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+    [Parameter, EditorRequired] public string CountText { get; set; } = string.Empty;
+    [Parameter] public string? Sort { get; set; }
+    [Parameter] public string? Query { get; set; }
+    [Parameter] public string? NameSortLabel { get; set; }
+    [Parameter] public string? SearchLabel { get; set; }
+
+    private string SortUrl(string? sort) => ListQueryUrlBuilder.Build(Path, sort, Query, 1, 1);
+    private static string? Current(bool active) => active ? "page" : null;
+}

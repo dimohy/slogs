@@ -12,7 +12,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="../../docs/llm-wiki-plugins.*.md" LogicalName="Slogs.%(Filename)%(Extension)" WithCulture="false" />
     <ProjectReference Include="..\Slogs.Shared\Slogs.Shared.csproj" />
-    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0-preview.5.26302.115" />
+    <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly" Version="11.0.0" />
   </ItemGroup>
 </Project>

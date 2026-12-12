@@ -19,6 +19,10 @@
     <ProjectReference Include="..\..\src\Slogs\Slogs.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="..\Fixtures\slogs-progress-report-policy.v2.json" Link="Fixtures\slogs-progress-report-policy.v2.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Fixtures\slogs-progress-report-policy.v2.sha256" Link="Fixtures\slogs-progress-report-policy.v2.sha256" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Fixtures\slogs-progress-report-policy.v1.json" Link="Fixtures\slogs-progress-report-policy.v1.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Fixtures\slogs-progress-report-policy.v1.sha256" Link="Fixtures\slogs-progress-report-policy.v1.sha256" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Fixtures\slogs-knowledge-corpus-policy-latency.v1.json" Link="Fixtures\slogs-knowledge-corpus-policy-latency.v1.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Fixtures\slogs-knowledge-corpus-policy-latency.v1.sha256" Link="Fixtures\slogs-knowledge-corpus-policy-latency.v1.sha256" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Fixtures\slogs-growing-graph-policy.v1.json" Link="Fixtures\slogs-growing-graph-policy.v1.json" CopyToOutputDirectory="PreserveNewest" />

@@ -7,6 +7,14 @@ namespace Slogs.Tests;
 public sealed class PostNavigationUrlBuilderTests
 {
     [Fact]
+    public void MenuContextPreservesSelectedLanguage()
+    {
+        var path = PostLanguages.Link("/edit/translated-post", PostLanguages.Korean);
+        Assert.Equal("/edit/translated-post?lang=ko&nav=personal",
+            PostNavigationUrlBuilder.AddMenuContext(path, PostNavigationUrlBuilder.PersonalMenuContext));
+    }
+
+    [Fact]
     public void BuildPostUrlAddsGlobalMenuContext()
     {
         var post = new BlogPost { Author = "dimohy", Slug = "hello world" };
@@ -14,6 +22,16 @@ public sealed class PostNavigationUrlBuilderTests
         var url = PostNavigationUrlBuilder.BuildPostUrl(post, PostNavigationUrlBuilder.GlobalMenuContext);
 
         Assert.Equal("/@dimohy/hello%20world?nav=global", url);
+    }
+
+    [Fact]
+    public void PublicListUsesCanonicalLinksForAnonymousReaders()
+    {
+        var post = new BlogPost { Author = "dimohy", Slug = "hello" };
+        var context = PostNavigationUrlBuilder.PublicListMenuContext(null);
+
+        Assert.Equal("/@dimohy/hello", PostNavigationUrlBuilder.BuildPostUrl(post, context));
+        Assert.Equal("/@dimohy/hello#comments", PostNavigationUrlBuilder.BuildCommentsUrl(post, context));
     }
 
     [Fact]

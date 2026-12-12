@@ -9,6 +9,14 @@ public sealed class BlogPost
 
     public string Title { get; set; } = string.Empty;
 
+    public string? Language { get; set; }
+
+    public string[] AvailableLanguages { get; set; } = [];
+
+    public string? CanonicalSlug { get; set; }
+
+    public Dictionary<string, string>? EditableTranslations { get; set; }
+
     public string Slug { get; set; } = string.Empty;
 
     public string Author { get; set; } = string.Empty;
@@ -38,6 +46,10 @@ public sealed class BlogPost
     public HashSet<string> LikedBy { get; set; } = [];
 
     public HashSet<string> BookmarkedBy { get; set; } = [];
+
+    public Dictionary<string,string> DisplayLabels { get; set; } = [];
+
+    public string Label(string value) => DisplayLabels.GetValueOrDefault(value, value);
 
     public int LikeCount => LikedBy.Count;
 
@@ -99,6 +111,7 @@ public sealed class BlogPost
 
 public sealed class BlogComment
 {
+    public string? TranslatedContent { get; set; }
     public Guid Id { get; init; } = Guid.NewGuid();
 
     public string Author { get; set; } = string.Empty;

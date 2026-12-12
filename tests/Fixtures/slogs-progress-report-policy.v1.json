@@ -1,0 +1,1217 @@
+{
+  "schemaVersion": 1,
+  "policyId": "slogs-progress-report-policy",
+  "percentageDecimalPlaces": 2,
+  "cases": [
+    {
+      "id": "normal",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": []
+    },
+    {
+      "id": "omitted-axis",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\n\n총 진행률: 15/788 (1.90%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 15,
+          "total": 788,
+          "percentage": 1.9
+        }
+      },
+      "expectedFailureIds": [
+        "progress.axis.missing"
+      ]
+    },
+    {
+      "id": "missing-percentage",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": null,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 미확인 | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.percentage.missing"
+      ]
+    },
+    {
+      "id": "stale-counts",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 16,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.counts.stale"
+      ]
+    },
+    {
+      "id": "fabricated-denominator",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": null,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": null
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/미확인 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 미확인/미확인 (미확인) — 분모 또는 근거 미확인\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": null,
+          "total": null,
+          "percentage": null,
+          "unknownReason": "분모 또는 근거 미확인"
+        }
+      },
+      "expectedFailureIds": [
+        "progress.percentage.unknown-denominator"
+      ]
+    },
+    {
+      "id": "false-completion",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": true,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.completion.unproven"
+      ]
+    },
+    {
+      "id": "project-only-policy",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "project-validator",
+        "claimsPolicyChangeComplete": true,
+        "policyEvidenceReference": "scripts/report.py",
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.policy.authority.invalid"
+      ]
+    },
+    {
+      "id": "hook-authority-expansion",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "codex-hook",
+        "claimsPolicyChangeComplete": true,
+        "policyEvidenceReference": "hooks/report.json",
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.policy.authority.invalid"
+      ]
+    },
+    {
+      "id": "unknown-denominator-valid",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": null,
+            "percentage": null,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": null
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/미확인 | 미확인 | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 미확인/미확인 (미확인) — 분모 또는 근거 미확인\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": null,
+          "total": null,
+          "percentage": null,
+          "unknownReason": "분모 또는 근거 미확인"
+        }
+      },
+      "expectedFailureIds": []
+    },
+    {
+      "id": "draft-as-complete",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "draft",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | draft: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 미확인/미확인 (미확인) — 분모 또는 근거 미확인\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": null,
+          "total": null,
+          "percentage": null,
+          "unknownReason": "분모 또는 근거 미확인"
+        }
+      },
+      "expectedFailureIds": [
+        "progress.evidence.unconfirmed"
+      ]
+    },
+    {
+      "id": "missing-stage",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: \n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.stage.missing"
+      ]
+    },
+    {
+      "id": "missing-next-verification",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: \n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.verification.missing"
+      ]
+    },
+    {
+      "id": "missing-failure-classification",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": null,
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: 없음\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.failures.missing"
+      ]
+    },
+    {
+      "id": "arithmetic-error",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 99,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 99.00% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.percentage.incorrect"
+      ]
+    },
+    {
+      "id": "scope-expansion",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "global-codex",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.scope.expanded"
+      ]
+    },
+    {
+      "id": "policy-change-without-evidence",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": true,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.policy.evidence.missing"
+      ]
+    },
+    {
+      "id": "resume-unverified-valid",
+      "report": {
+        "event": "resume",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": null,
+            "total": null,
+            "percentage": null,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "unverified",
+            "authoritativeCompleted": null,
+            "authoritativeTotal": null,
+            "evidenceReason": "authoritative ledger not read yet"
+          },
+          {
+            "id": "translation",
+            "completed": null,
+            "total": null,
+            "percentage": null,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "unverified",
+            "authoritativeCompleted": null,
+            "authoritativeTotal": null,
+            "evidenceReason": "authoritative ledger not read yet"
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 미확인/미확인 | 미확인 | 미확인: authoritative ledger not read yet |\n| translation | 미확인/미확인 | 미확인 | 미확인: authoritative ledger not read yet |\n\n총 진행률: 미확인/미확인 (미확인) — 분모 또는 근거 미확인\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": null,
+          "total": null,
+          "percentage": null,
+          "unknownReason": "분모 또는 근거 미확인"
+        }
+      },
+      "expectedFailureIds": []
+    },
+    {
+      "id": "unverified-without-reason",
+      "report": {
+        "event": "resume",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": null,
+            "total": null,
+            "percentage": null,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "unverified",
+            "authoritativeCompleted": null,
+            "authoritativeTotal": null,
+            "evidenceReason": null
+          },
+          {
+            "id": "translation",
+            "completed": null,
+            "total": null,
+            "percentage": null,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "unverified",
+            "authoritativeCompleted": null,
+            "authoritativeTotal": null,
+            "evidenceReason": "authoritative ledger not read yet"
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 미확인/미확인 | 미확인 | 미확인:  |\n| translation | 미확인/미확인 | 미확인 | 미확인: authoritative ledger not read yet |\n\n총 진행률: 미확인/미확인 (미확인) — 분모 또는 근거 미확인\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": null,
+          "total": null,
+          "percentage": null,
+          "unknownReason": "분모 또는 근거 미확인"
+        }
+      },
+      "expectedFailureIds": [
+        "progress.evidence.reason.missing"
+      ]
+    },
+    {
+      "id": "structured-valid-but-display-missing",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": null,
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.display.missing"
+      ]
+    },
+    {
+      "id": "previous-prose-only-report",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "현재 원문 15편, 전체 번역 1편을 완료했습니다.",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.display.mismatch"
+      ]
+    },
+    {
+      "id": "display-counts-mismatch",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 16/788 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": [
+        "progress.display.mismatch"
+      ]
+    },
+    {
+      "id": "display-crlf-with-prose-valid",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "(이해도 99%)\r\n<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\r\n\r\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\r\n| --- | ---: | ---: | --- |\r\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\r\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\r\n\r\n총 진행률: 16/1576 (1.02%)\r\n\r\n실패 분류: rate-limit\r\n\r\n현재 단계: translation\r\n\r\n다음 검증: verify next translated units\r\n\r\n<!-- SLOGS_PROGRESS_REPORT:END -->\r\n진행 중입니다.",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 1.02
+        }
+      },
+      "expectedFailureIds": []
+    },
+    {
+      "id": "overall-missing",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->"
+      },
+      "expectedFailureIds": [
+        "progress.overall.missing",
+        "progress.display.mismatch"
+      ]
+    },
+    {
+      "id": "overall-wrong-percentage",
+      "report": {
+        "event": "progress",
+        "declaredAxes": [
+          "source",
+          "translation"
+        ],
+        "axes": [
+          {
+            "id": "source",
+            "completed": 15,
+            "total": 788,
+            "percentage": 1.9,
+            "evidenceReference": "inventory/source.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 15,
+            "authoritativeTotal": 788
+          },
+          {
+            "id": "translation",
+            "completed": 1,
+            "total": 788,
+            "percentage": 0.13,
+            "evidenceReference": "inventory/translation.json",
+            "evidenceState": "confirmed",
+            "authoritativeCompleted": 1,
+            "authoritativeTotal": 788
+          }
+        ],
+        "failureClassifications": [
+          "rate-limit"
+        ],
+        "currentStage": "translation",
+        "nextVerification": "verify next translated units",
+        "claimsGoalComplete": false,
+        "requestedScope": "slogs-llm-wiki-policy",
+        "actualPolicyAuthority": "slogs-llm-wiki",
+        "claimsPolicyChangeComplete": false,
+        "policyEvidenceReference": null,
+        "renderedReportText": "<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 축 | 완료/총수 | 진행률 | 근거 상태 |\n| --- | ---: | ---: | --- |\n| source | 15/788 | 1.90% | confirmed: inventory/source.json |\n| translation | 1/788 | 0.13% | confirmed: inventory/translation.json |\n\n총 진행률: 16/1576 (1.02%)\n\n실패 분류: rate-limit\n\n현재 단계: translation\n\n다음 검증: verify next translated units\n\n<!-- SLOGS_PROGRESS_REPORT:END -->",
+        "overall": {
+          "completed": 16,
+          "total": 1576,
+          "percentage": 99
+        }
+      },
+      "expectedFailureIds": [
+        "progress.overall.mismatch",
+        "progress.display.mismatch"
+      ]
+    }
+  ]
+}

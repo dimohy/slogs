@@ -1,9 +1,12 @@
 {
   "sdk": {
-    "version": "11.0.100-preview.5.26302.115",
+    "version": "11.0.100-rc.3.26522.148",
     "allowPrerelease": true,
     "rollForward": "latestFeature",
-    "paths": [".dotnet", "$host$"],
-    "errorMessage": "Required .NET 11 Preview SDK not found. Run the project-local dotnet-install flow or install .NET 11 Preview before building Slogs."
+    "paths": [
+      ".dotnet",
+      "$host$"
+    ],
+    "errorMessage": "Required project-local .NET 11 SDK not found. Install the version pinned in global.json before building Slogs."
   }
 }

@@ -1,0 +1,18 @@
+@inject NavigationManager Navigation
+
+<div class="slogs-service-nav">
+    <a class="slogs-wordmark" href="@(ForumActive ? SlogsSite.ForumHome(Origin) : SlogsSite.SpaceHome(Origin))" aria-label="@(Ui["Slogs 홈"])">
+        <span class="slogs-mark" aria-hidden="true"></span><span>slogs</span>
+    </a>
+    <nav aria-label="@(Ui["서비스 이동"])">
+        <a href="@SlogsSite.ForumHome(Origin)" aria-current="@(ForumActive ? "page" : null)">@(Ui["포럼"])</a>
+        <a href="@SlogsSite.SpaceHome(Origin)" aria-current="@(!ForumActive ? "page" : null)">@(Ui["슬로그"])</a>
+    </nav>
+</div>
+
+@code {
+    [Parameter]
+    public bool ForumActive { get; set; }
+
+    private Uri Origin => new(Navigation.BaseUri);
+}

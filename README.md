@@ -24,6 +24,7 @@ GitHub 저장소 소개 문구:
 - 댓글, 답글, 좋아요, 북마크, 팔로우 중심의 읽기 상호작용
 - 내 글, 북마크, 좋아요, 설정, LLM Wiki를 관리하는 인증 사용자 영역
 - AI Agent가 글 발행, 이미지 업로드, 글 삭제, LLM Wiki 기억 관리를 수행할 수 있는 Slogs MCP 도구
+- Codex·GitHub Copilot CLI·Claude Code에서 지난 교정을 다음 초안에 반영하는 [Slogs LLM Wiki 플러그인 설치 안내](docs/llm-wiki-plugins.ko.md)
 - PostgreSQL `pgvector`와 서버 로컬 EmbeddingGemma 모델을 사용하는 LLM Wiki 검색/회상
 
 ## 기술 스택

@@ -1,0 +1,443 @@
+@page "/forum/t/{Id:guid}"
+@inject IForumQueries Forum
+@inject SlogsAuthState Auth
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>@(detail?.Topic.Title ?? Ui["포럼 글"]) | slogs</PageTitle>
+@if (detail is { } topicDetail)
+{
+    var topicPath = ForumBoards.TopicPath(topicDetail.Topic.Id);
+    var languages = topicDetail.Hidden ? null : topicDetail.AvailableLanguages;
+    <SeoHead Title="@topicDetail.Topic.Title" Description="@(topicDetail.Body[..Math.Min(topicDetail.Body.Length, 180)])"
+             CanonicalPath="@LanguageAlternate.CanonicalPath(topicPath, languages, RequestedLanguage, topicDetail.Language)"
+             MarkdownPath="@(languages is { Length: > 1 } ? PostLanguages.Link(topicPath + ".md", topicDetail.Language) : topicPath + ".md")"
+             Alternates="@LanguageAlternate.ForPublicEditions(topicPath, languages)" PageLanguage="@topicDetail.Language" NoIndex="@topicDetail.Hidden" />
+    <article class="forum-page forum-narrow"
+             data-link-topic="@(topicDetail.Hidden ? null : (Guid?)topicDetail.Topic.Id)"
+             data-link-language="@(PostLanguages.BrowserChoice(RequestedLanguage ?? Ui.Language) ?? PostLanguages.English)">
+        <a class="forum-back" href="@ForumBoards.BoardPath(topicDetail.Topic.Board)">← @ForumUi.BoardTitle(Ui, topicDetail.Topic.Board)</a>
+        <header class="forum-topic-header">
+            <h1 lang="@topicDetail.Language">@topicDetail.Topic.Title</h1>
+            <div class="slogs-post-info">
+                <div class="slogs-post-info__metadata">
+                    <p class="forum-meta">@("@" + topicDetail.Topic.Author) <span class="forum-reply-badge">@(Ui["글쓴이"])</span> · <time datetime="@topicDetail.Topic.CreatedAt.ToString("O")">@ForumUi.Time(Ui, topicDetail.Topic.CreatedAt)</time> · <span class="forum-view-count">@Ui.Format("조회 {0}", topicDetail.Topic.ViewCount.ToString("N0"))</span></p>
+                    @if (ForumBoards.CanEditTopic(Auth.CurrentUser, topicDetail.Topic.Author, topicDetail.Topic.Board, topicDetail.Hidden))
+                    {
+                        <a class="slogs-post-info__edit" href="@PostLanguages.Link(ForumBoards.EditTopicPath(Id), topicDetail.Language)">@(Ui["글 수정"])</a>
+                    }
+                </div>
+                <PostLanguagePicker AvailableLanguages="@(topicDetail.AvailableLanguages ?? [])" SelectedLanguage="@topicDetail.Language" />
+            </div>
+        </header>
+        @if (topicDetail.Hidden)
+        {
+            <p class="forum-message">@(Ui["운영팀이 이 글을 숨겼습니다."])</p>
+        }
+        <div lang="@topicDetail.Language">
+            <MarkdownPreview @key="(topicDetail.Topic.Id, topicDetail.Language)" Value="@ReadingBody(topicDetail)" Class="forum-body" />
+        </div>
+        @if (topicDetail.RelatedLog is { } log)
+        {
+            <aside class="forum-relation" aria-label="@(Ui["관련 슬로그"])">
+                <span class="slogs-mark" aria-hidden="true"></span>
+                <div><b>@(Ui["슬로그에서 기록 읽기"])</b><a href="@RelatedLogLink(log)">@log.Title <span aria-hidden="true">↗</span></a></div>
+            </aside>
+        }
+        @if (topicDetail.AcceptedReplyId is Guid acceptedReplyId && topicDetail.Replies.FirstOrDefault(reply => reply.Id == acceptedReplyId) is { } selected)
+        {
+            <p class="forum-accepted-summary"><b>@(Ui["채택된 답변"])</b>
+                <a href="@ReplyFragment(selected.Id)" @onclick="() => RevealReply(selected.Id)" @onclick:preventDefault="showFollowUps">
+                    @Ui.Format("@{0}의 답변 보기", selected.Author)
+                </a>
+            </p>
+        }
+
+        @if (rootReplies.Length > 0 && !showFollowUps)
+        {
+            <div class="forum-root-thread">
+                <button type="button" class="forum-thread-toggle" aria-expanded="@(rootExpanded ? "true" : "false")" @onclick="() => rootExpanded = !rootExpanded">
+                    @ThreadLabel(rootReplies.Length, rootExpanded)
+                </button>
+                @if (rootExpanded)
+                {
+                    @ThreadPreview(topicDetail, rootReplies)
+                }
+            </div>
+        }
+
+        <section class="forum-replies" aria-labelledby="forum-replies-heading">
+            <div class="forum-conversation-header">
+                <h2 id="forum-replies-heading">@(Ui["대화"])</h2>
+                @if (CanReply)
+                {
+                    <div class="forum-inline-actions">
+                        <button type="button" @onclick="() => StartWriting()">@(Ui["답글 쓰기"])</button>
+                        @if (CanPostFollowUp)
+                        {
+                            <button type="button" @onclick="() => StartWriting(followUp: true)">@(Ui["후속 글 쓰기"])</button>
+                        }
+                    </div>
+                }
+            </div>
+            <div class="forum-conversation-filters" role="group" aria-label="@(Ui["대화 보기"])">
+                <button type="button" aria-pressed="@(!showFollowUps ? "true" : "false")" @onclick="() => showFollowUps = false">@(Ui["전체 대화"])</button>
+                <button type="button" aria-pressed="@(showFollowUps ? "true" : "false")" @onclick="() => showFollowUps = true">@(Ui["후속 글만 보기"])</button>
+            </div>
+            @if (showFollowUps && followUps.Length == 0)
+            {
+                <p class="forum-empty">@(Ui["아직 후속 글이 없습니다."])</p>
+            }
+            else if (topicDetail.Replies.Length == 0)
+            {
+                <p class="forum-empty">@(Ui["아직 답글이 없습니다."])</p>
+            }
+            @foreach (var reply in showFollowUps ? followUps : topicDetail.Replies)
+            {
+                var children = repliesByParent[reply.Id];
+                var childCount = showFollowUps ? 0 : children.Count();
+                var expanded = childCount > 0 && expandedReplies.Contains(reply.Id);
+                <div class="forum-conversation-item" @key="reply.Id">
+                    <ForumReplyCard Reply="reply" TopicAuthor="@topicDetail.Topic.Author" TopicPath="@CurrentTopicPath" Parent="@ParentOf(reply)" Accepted="@(topicDetail.AcceptedReplyId == reply.Id)">
+                        @if (CanReply || CanAccept(topicDetail, reply) || childCount > 0)
+                        {
+                            <div class="forum-inline-actions">
+                                @if (childCount > 0)
+                                {
+                                    <button type="button" class="forum-thread-toggle" aria-expanded="@(expanded ? "true" : "false")" @onclick="() => ToggleReplies(reply.Id)">
+                                        @ThreadLabel(childCount, expanded)
+                                    </button>
+                                }
+                                @if (CanReply)
+                                {
+                                    <button type="button" @onclick="() => StartWriting(reply)">@(Ui["답글 쓰기"])</button>
+                                }
+                                @if (CanAccept(topicDetail, reply))
+                                {
+                                    <button type="button" disabled="@busy" @onclick="() => Accept(topicDetail.AcceptedReplyId == reply.Id ? null : reply.Id)">
+                                        @(topicDetail.AcceptedReplyId == reply.Id ? Ui["채택 취소"] : Ui["답변 채택"])
+                                    </button>
+                                }
+                            </div>
+                        }
+                    </ForumReplyCard>
+                    @if (expanded)
+                    {
+                        @ThreadPreview(topicDetail, children)
+                    }
+                </div>
+            }
+        </section>
+
+        @if (message is not null)
+        {
+            <p class="forum-message" role="status">@message</p>
+        }
+
+        @if (topicDetail.Topic.Closed || topicDetail.Hidden)
+        {
+            <p class="forum-empty">@(Ui["이 글에는 더 이상 답글을 달 수 없습니다."])</p>
+        }
+        else if (Auth.CurrentUser is null)
+        {
+            <p class="forum-empty"><a href="@LoginUrl">@Ui["로그인하고 대화에 참여하세요."]</a></p>
+        }
+        else
+        {
+            <form class="forum-form forum-reply-form" @onsubmit="Reply" @onsubmit:preventDefault>
+                <label id="forum-reply-label">@(writingFollowUp ? Ui["후속 글 쓰기"] : replyingTo is null ? Ui["답글 쓰기"] : Ui.Format("@{0} 님에게 답글 쓰기", replyingTo.Author))</label>
+                @if (replyingTo is not null || writingFollowUp)
+                {
+                    <button type="button" class="forum-text-button" @onclick="() => StartWriting()">@(Ui["이 글에 답글 쓰기"])</button>
+                }
+                <MarkdownEditor @key="replyEditorVersion" @ref="replyEditor" @bind-Value="replyBody"
+                                LabelId="forum-reply-label" FocusId="forum-reply-body" MinHeight="180"
+                                ShowImagePicker="true" ImageUploadPath="/api/forum/images" />
+                <button type="submit" class="forum-button" disabled="@(busy || submittingReply)">@(writingFollowUp ? Ui["후속 글 올리기"] : Ui["답글 올리기"])</button>
+            </form>
+        }
+
+        @if (Auth.CurrentUser is not null && !topicDetail.Hidden)
+        {
+            <details class="forum-action-details">
+                <summary>@(Ui["글 신고"])</summary>
+                <form class="forum-form" @onsubmit="Report" @onsubmit:preventDefault>
+                    <label for="forum-report">@(Ui["신고 이유"])</label>
+                    <textarea id="forum-report" rows="2" @bind="reason" maxlength="500" required></textarea>
+                    <button class="forum-button" disabled="@busy" type="submit">@(Ui["신고 보내기"])</button>
+                </form>
+            </details>
+        }
+
+        @if (Auth.CurrentUser?.IsAdmin == true)
+        {
+            <details class="forum-action-details">
+                <summary>@(Ui["운영 도구"])</summary>
+                <form class="forum-form" @onsubmit="Moderate" @onsubmit:preventDefault>
+                    <label for="forum-manage-board">@(Ui["게시판"])</label>
+                    <select id="forum-manage-board" @bind="moderatorBoard">
+                        @foreach (var board in ForumBoards.Public)
+                        {
+                            <option value="@board.Key">@Ui[board.Title]</option>
+                        }
+                        <option value="@ForumBoards.Announcements">@(Ui["운영 공지"])</option>
+                    </select>
+                    @if (moderatorBoard == ForumBoards.Announcements)
+                    {
+                        <label class="forum-check"><input type="checkbox" @bind="pinned" /> @(Ui["공지로 고정"])</label>
+                    }
+                    <label class="forum-check"><input type="checkbox" @bind="closed" /> @(Ui["답글 닫기"])</label>
+                    <label class="forum-check"><input type="checkbox" @bind="hidden" /> @(Ui["글 숨기기"])</label>
+                    <button type="submit" class="forum-button" disabled="@busy">@(Ui["운영 설정 저장"])</button>
+                </form>
+            </details>
+        }
+    </article>
+}
+
+@code {
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [Parameter, SupplyParameterFromQuery(Name = "lang")]
+    public string? RequestedLanguage { get; set; }
+
+    private ForumTopicDetail? detail;
+    private Guid? countedTopic;
+    private ILookup<Guid?, ForumReply> repliesByParent = Array.Empty<ForumReply>().ToLookup(reply => reply.ParentId);
+    private Dictionary<Guid, ForumReply> repliesById = [];
+    private ForumReply[] rootReplies = [];
+    private ForumReply[] followUps = [];
+    private readonly HashSet<Guid> expandedReplies = [];
+    private ForumReply? replyingTo;
+    private MarkdownEditor? replyEditor;
+    private int replyEditorVersion;
+    private string replyBody = "";
+    private string reason = "";
+    private string moderatorBoard = "";
+    private string? message;
+    private string? focusTarget;
+    private bool rootExpanded;
+    private bool showFollowUps;
+    private bool writingFollowUp;
+    private bool pinned;
+    private bool closed;
+    private bool hidden;
+    private bool busy;
+    private bool submittingReply;
+    private Uri Origin => new(Navigation.BaseUri);
+    private string LoginUrl => "/login?returnUrl=" + Uri.EscapeDataString(ForumBoards.TopicPath(Id));
+    private string CurrentTopicPath => new Uri(Navigation.Uri).PathAndQuery;
+    private bool CanReply => Auth.CurrentUser is not null && detail is { Hidden: false, Topic.Closed: false };
+    private bool CanPostFollowUp => CanReply && Auth.CurrentUser?.UserName == detail?.Topic.Author;
+    private string? ManualLanguage => PostLanguages.ManualChoice(RequestedLanguage) == detail?.Language ? detail?.Language : null;
+
+    private string RelatedLogLink(ForumRelatedLog log) =>
+        PostLanguages.Link(SlogsSite.SpaceLink(Origin, SlogsSite.LogPath(log.Author, log.Slug)), ManualLanguage);
+
+    private string ReadingBody(ForumTopicDetail topic)
+    {
+        if (ManualLanguage is not { } language || topic.RelatedLog is not { } log) return topic.Body;
+
+        var path = SlogsSite.LogPath(log.Author, log.Slug);
+        var publicUrl = SlogsSite.SpaceOrigin + path;
+        return topic.Body.Replace($"({publicUrl})", $"({PostLanguages.Link(publicUrl, language)})", StringComparison.Ordinal)
+            .Replace($"({path})", $"({PostLanguages.Link(path, language)})", StringComparison.Ordinal);
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        replyingTo = null;
+        writingFollowUp = false;
+        replyBody = "";
+        reason = "";
+        message = null;
+        focusTarget = null;
+        showFollowUps = false;
+        rootExpanded = false;
+        expandedReplies.Clear();
+        await Refresh();
+        if (detail is null)
+        {
+            Navigation.NotFound();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusTarget is { } target)
+        {
+            focusTarget = null;
+            try
+            {
+                await JS.InvokeVoidAsync("slogsForum.focus", target);
+            }
+            catch (JSDisconnectedException)
+            {
+                return;
+            }
+        }
+
+        if (detail is not { Hidden: false } current || countedTopic == current.Topic.Id) return;
+
+        var id = current.Topic.Id;
+        countedTopic = id;
+        var view = await Forum.RecordViewAsync(id);
+        if (view is not null && detail is { } visible && visible.Topic.Id == id)
+        {
+            detail = visible with { Topic = visible.Topic with { ViewCount = Math.Max(visible.Topic.ViewCount, view.ViewCount) } };
+            StateHasChanged();
+        }
+    }
+
+    private async Task Refresh()
+    {
+        detail = await Forum.TopicAsync(Id, language: RequestedLanguage ?? Ui.Language);
+        if (detail is { } result)
+        {
+            repliesByParent = result.Replies.ToLookup(reply => reply.ParentId);
+            repliesById = result.Replies.ToDictionary(reply => reply.Id);
+            rootReplies = repliesByParent[null].Where(reply => !reply.IsFollowUp).ToArray();
+            followUps = result.Replies.Where(reply => reply.IsFollowUp).ToArray();
+            moderatorBoard = result.Topic.Board;
+            pinned = result.Pinned;
+            closed = result.Topic.Closed;
+            hidden = result.Hidden;
+        }
+    }
+
+    private bool CanAccept(ForumTopicDetail topicDetail, ForumReply reply) =>
+        Auth.CurrentUser is { } user && !topicDetail.Hidden && topicDetail.Topic.Board == ForumBoards.VibeCoding
+        && (user.IsAdmin || topicDetail.Topic.Author == user.UserName) && reply.Author != topicDetail.Topic.Author;
+
+    private string ReplyFragment(Guid id) => $"{CurrentTopicPath}#{ForumReplyCard.Anchor(id)}";
+
+    private string ThreadLabel(int count, bool expanded) =>
+        expanded ? Ui["답글 접기"] : Ui.Format("답글 {0:N0}개 보기", count);
+
+    private ForumReply? ParentOf(ForumReply reply) =>
+        reply.ParentId is Guid id ? repliesById.GetValueOrDefault(id) : null;
+
+    private void ToggleReplies(Guid id)
+    {
+        if (!expandedReplies.Add(id)) expandedReplies.Remove(id);
+    }
+
+    private void RevealReply(Guid id)
+    {
+        if (!showFollowUps) return;
+        showFollowUps = false;
+        focusTarget = ForumReplyCard.Anchor(id);
+    }
+
+    private void StartWriting(ForumReply? reply = null, bool followUp = false)
+    {
+        replyingTo = reply;
+        writingFollowUp = followUp;
+        focusTarget = "forum-reply-body";
+    }
+
+    private RenderFragment ThreadPreview(ForumTopicDetail topic, IEnumerable<ForumReply> replies) =>
+        @<div class="forum-thread-preview">
+            @foreach (var child in replies)
+            {
+                <ForumReplyCard @key="child.Id" Reply="child" TopicAuthor="@topic.Topic.Author" TopicPath="@CurrentTopicPath" Preview="true" Accepted="@(topic.AcceptedReplyId == child.Id)">
+                    <div class="forum-inline-actions">
+                        <a href="@ReplyFragment(child.Id)" @onclick="() => RevealReply(child.Id)" @onclick:preventDefault="showFollowUps">@(Ui["답글 위치 보기"])</a>
+                        @if (CanReply)
+                        {
+                            <button type="button" @onclick="() => StartWriting(child)">@(Ui["답글 쓰기"])</button>
+                        }
+                    </div>
+                </ForumReplyCard>
+            }
+        </div>;
+
+    private async Task Reply()
+    {
+        if (busy || submittingReply || !CanReply || replyEditor is null) return;
+
+        submittingReply = true;
+        var followUp = writingFollowUp;
+        var parentId = replyingTo?.Id;
+        try
+        {
+            if (await replyEditor.ReadValueAsync() is not { } markdown) return;
+            if (string.IsNullOrWhiteSpace(markdown) || markdown.Length > 4000)
+            {
+                message = Ui["본문을 4,000자 이내로 입력해 주세요."];
+                return;
+            }
+
+            var result = await Command("replies", new ForumReplyRequest(markdown, parentId, followUp),
+                SlogsJsonSerializerContext.Default.ForumReplyRequest);
+            if (result is Guid id)
+            {
+                replyBody = "";
+                replyEditorVersion++;
+                replyingTo = null;
+                writingFollowUp = false;
+                if (!followUp) showFollowUps = false;
+                await Refresh();
+                focusTarget = ForumReplyCard.Anchor(id);
+            }
+        }
+        finally
+        {
+            submittingReply = false;
+        }
+    }
+
+    private async Task Accept(Guid? replyId)
+    {
+        if (await Command("answer", new ForumAcceptRequest(replyId), SlogsJsonSerializerContext.Default.ForumAcceptRequest) is not null)
+        {
+            await Refresh();
+        }
+    }
+
+    private async Task Moderate()
+    {
+        if (await Command("moderate", new ForumModerationRequest(moderatorBoard, closed, hidden, pinned),
+            SlogsJsonSerializerContext.Default.ForumModerationRequest) is not null)
+        {
+            message = Ui["운영 설정을 저장했습니다."];
+            await Refresh();
+        }
+    }
+
+    private async Task Report()
+    {
+        if (await Command("report", new ForumReportRequest(reason), SlogsJsonSerializerContext.Default.ForumReportRequest) is not null)
+        {
+            message = Ui["신고를 접수했습니다."];
+            reason = "";
+        }
+    }
+
+    private async Task<Guid?> Command<T>(string action, T request, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> typeInfo)
+    {
+        if (busy)
+        {
+            return null;
+        }
+
+        busy = true;
+        message = null;
+        try
+        {
+            var result = await ForumUi.SendAsync(JS, $"api/forum/topics/{Id:D}/{action}", request, typeInfo);
+            if (result.Error is not null)
+            {
+                message = ForumUi.Error(Ui, result.Error);
+                return null;
+            }
+
+            return result.Id;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+}

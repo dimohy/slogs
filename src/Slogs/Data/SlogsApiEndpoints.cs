@@ -9,9 +9,6 @@ public static class SlogsApiEndpoints
     {
         var api = app.MapGroup("/api");
 
-        api.MapGet("/skills", async (SkillRegistryService skillRegistryService, string? q, int? limit) =>
-            Results.Ok(await skillRegistryService.ListValidatedAsync(q, limit ?? 24)));
-
         api.MapGet("/auth/me", (HttpContext httpContext) =>
         {
             var user = GetCurrentUser(httpContext);
@@ -197,9 +194,9 @@ public static class SlogsApiEndpoints
             return Results.Created($"/api/posts/{Uri.EscapeDataString(post.Slug)}", post);
         });
 
-        api.MapGet("/posts/{slug}/read", async (HttpContext httpContext, BlogService blogService, string slug) =>
+        api.MapGet("/posts/{slug}/read", async (HttpContext httpContext, BlogService blogService, string slug, string? lang) =>
         {
-            var post = await blogService.GetBySlugForReadAsync(slug, GetCurrentUser(httpContext)?.UserName);
+            var post = await blogService.GetBySlugForReadAsync(slug, GetCurrentUser(httpContext)?.UserName, lang);
             return post is null ? Results.NotFound() : Results.Ok(post);
         });
 
@@ -221,9 +218,9 @@ public static class SlogsApiEndpoints
             return revision is null ? Results.NotFound() : Results.Ok(revision);
         });
 
-        api.MapGet("/posts/{slug}", async (HttpContext httpContext, BlogService blogService, string slug) =>
+        api.MapGet("/posts/{slug}", async (HttpContext httpContext, BlogService blogService, string slug, bool? localize, string? lang) =>
         {
-            var post = await blogService.GetBySlugAsync(slug, GetCurrentUser(httpContext)?.UserName);
+            var post = await blogService.GetBySlugAsync(slug, GetCurrentUser(httpContext)?.UserName, localize == true, lang);
             return post is null ? Results.NotFound() : Results.Ok(post);
         });
 
@@ -916,6 +913,14 @@ public static class SlogsApiEndpoints
             }
         });
 
+        api.MapGet("/skills", async (SkillRegistryService service, string? q, int? limit) => Results.Ok(await service.ListValidatedAsync(q, limit ?? 24)));
+
+        api.MapGet("/mcp/policy-prompt", async (SlogsMcpPolicyPromptService service) =>
+        {
+            var snapshot = await service.GetAsync();
+            return Results.Ok(new SlogsMcpPolicyPromptResponse(snapshot.Version, snapshot.KoreanMarkdown, snapshot.EnglishMarkdown));
+        });
+
         api.MapGet("/llm-wiki/entries", async (
             HttpContext httpContext,
             LlmWikiService llmWikiService,
@@ -953,7 +958,6 @@ public static class SlogsApiEndpoints
         api.MapPost("/llm-wiki/entries", async (
             HttpContext httpContext,
             LlmWikiService llmWikiService,
-            KnowledgeCorpusPrincipalResolver corpusPrincipalResolver,
             LlmWikiRememberRequest request,
             CancellationToken cancellationToken) =>
         {
@@ -965,14 +969,7 @@ public static class SlogsApiEndpoints
 
             try
             {
-                var corpusActor = request.Relations?.Any(relation => string.Equals(
-                        relation.TargetKind,
-                        LlmWikiRelationTargetKinds.KnowledgeChunk,
-                        StringComparison.OrdinalIgnoreCase)) == true
-                    ? await corpusPrincipalResolver.ResolveAsync(user, cancellationToken)
-                    : null;
-                var entry = await llmWikiService.RememberAsync(
-                    user.UserName, request, cancellationToken, corpusActor);
+                var entry = await llmWikiService.RememberAsync(user.UserName, request, cancellationToken);
                 return Results.Created($"/api/llm-wiki/entries/{entry.Id}", entry);
             }
             catch (InvalidOperationException ex)
@@ -1000,7 +997,6 @@ public static class SlogsApiEndpoints
         api.MapPut("/llm-wiki/entries/{idOrSlug}", async (
             HttpContext httpContext,
             LlmWikiService llmWikiService,
-            KnowledgeCorpusPrincipalResolver corpusPrincipalResolver,
             string idOrSlug,
             LlmWikiUpdateRequest request,
             CancellationToken cancellationToken) =>
@@ -1013,14 +1009,7 @@ public static class SlogsApiEndpoints
 
             try
             {
-                var corpusActor = request.Relations?.Any(relation => string.Equals(
-                        relation.TargetKind,
-                        LlmWikiRelationTargetKinds.KnowledgeChunk,
-                        StringComparison.OrdinalIgnoreCase)) == true
-                    ? await corpusPrincipalResolver.ResolveAsync(user, cancellationToken)
-                    : null;
-                var entry = await llmWikiService.UpdateAsync(
-                    user.UserName, idOrSlug, request, cancellationToken, corpusActor: corpusActor);
+                var entry = await llmWikiService.UpdateAsync(user.UserName, idOrSlug, request, cancellationToken);
                 return entry is null ? Results.NotFound() : Results.Ok(entry);
             }
             catch (InvalidOperationException ex)
@@ -1028,6 +1017,8 @@ public static class SlogsApiEndpoints
                 return Results.BadRequest(new ApiErrorResponse(ex.Message));
             }
         });
+
+        api.MapLlmWikiAttachments();
 
         api.MapGet("/llm-wiki/llms.txt", async (
             HttpContext httpContext,
@@ -1041,17 +1032,6 @@ public static class SlogsApiEndpoints
                 : Results.Text(
                     await llmWikiService.BuildLlmsTextAsync(user.UserName, NormalizeCount(limit, 50, 200), cancellationToken),
                     "text/markdown; charset=utf-8");
-        });
-
-        api.MapGet("/mcp-policy-prompt", async (
-            SlogsMcpPolicyPromptService promptService,
-            CancellationToken cancellationToken) =>
-        {
-            var snapshot = await promptService.GetAsync(cancellationToken);
-            return Results.Ok(new SlogsMcpPolicyPromptResponse(
-                snapshot.Version,
-                snapshot.KoreanMarkdown,
-                snapshot.EnglishMarkdown));
         });
 
         api.MapGet("/llm-wiki/tokens", async (

@@ -6,9 +6,32 @@ namespace Slogs.Data;
 
 public sealed class BlogService(
     IDbContextFactory<SlogsDbContext> dbFactory,
-    PostImageService postImageService)
+    PostImageService postImageService,
+    ContentLanguage contentLanguage)
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+
+    internal static IQueryable<PostRecord> PublicSitemapPosts(SlogsDbContext db)
+        => db.Posts.AsNoTracking().Where(post => !post.IsDraft && post.TranslationOfId == null);
+
+    public async Task<int> CountPublicSitemapPostsAsync(CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        return await PublicSitemapPosts(db).CountAsync(cancellationToken);
+    }
+
+    public async Task<SitemapEntry[]> GetPublicSitemapEntriesAsync(int skip, int count, CancellationToken cancellationToken)
+    {
+        await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+        var posts = await PublicSitemapPosts(db).OrderBy(post => post.PublishedAt).ThenBy(post => post.Id)
+            .Skip(skip).Take(count)
+            .Select(post => new { post.Author, post.Slug, post.UpdatedAt, post.Language, Translations = post.Translations
+                .Where(row => !row.IsDraft && post.Language != null).Select(row => row.Language).ToArray() })
+            .ToArrayAsync(cancellationToken);
+        return posts.SelectMany(post => SeoMetadata.PublicEditionEntries(
+            new(SlogsSite.LogPath(post.Author, post.Slug), post.UpdatedAt, Priority: 0.9m),
+            PostLanguages.Registered(post.Language ?? PostLanguages.Korean, post.Translations))).ToArray();
+    }
 
     public async Task<IReadOnlyList<BlogPost>> GetLatestAsync(int count)
     {
@@ -16,12 +39,12 @@ public sealed class BlogService(
         var records = await db.Posts
             .AsNoTracking()
             .Include(x => x.Comments)
-            .Where(x => !x.IsDraft)
+            .Where(x => !x.IsDraft && x.TranslationOfId == null)
             .OrderByDescending(x => x.PublishedAt)
             .Take(count)
             .ToListAsync();
 
-        return records.Select(ToModel).ToList();
+        return await LocalizedPostsAsync(db, records);
     }
 
     public async Task<IReadOnlyList<BlogPost>> SearchPostsAsync(string? query)
@@ -51,22 +74,48 @@ public sealed class BlogService(
         return filtered;
     }
 
-    public async Task<BlogPost?> GetBySlugAsync(string slug, string? viewerUserName = null)
+    public async Task<BlogPost?> GetBySlugAsync(string slug, string? viewerUserName = null, bool localize = false, string? language = null)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var record = await FindPostBySlugAsync(db, slug, tracking: false, includeComments: true);
+        if (localize && record?.TranslationOfId is Guid parentId && !record.IsDraft)
+        {
+            record = await db.Posts.AsNoTracking().Include(post => post.Comments).SingleAsync(post => post.Id == parentId);
+        }
         if (record is null || !CanViewPost(record, viewerUserName))
         {
             return null;
         }
 
-        return record is null ? null : ToModel(record);
+        if (localize && !record.IsDraft)
+        {
+            return await LocalizedPostAsync(db, record, language);
+        }
+
+        var model = ToModel(record);
+        if (!record.IsDraft && record.Language is not null && model.IsAuthor(viewerUserName ?? ""))
+        {
+            var rootId = record.TranslationOfId ?? record.Id;
+            var editions = await db.Posts.AsNoTracking()
+                .Where(edition => !edition.IsDraft && edition.Author == record.Author && edition.Language != null
+                    && (edition.Id == rootId || edition.TranslationOfId == rootId))
+                .Select(edition => new { edition.Id, edition.Slug, edition.Language })
+                .ToArrayAsync();
+            model.CanonicalSlug = editions.Single(edition => edition.Id == rootId).Slug;
+            model.EditableTranslations = editions.ToDictionary(edition => edition.Language!, edition => edition.Slug);
+        }
+
+        return model;
     }
 
-    public async Task<BlogPost?> GetBySlugForReadAsync(string slug, string? viewerUserName = null)
+    public async Task<BlogPost?> GetBySlugForReadAsync(string slug, string? viewerUserName = null, string? language = null)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
         var record = await FindPostBySlugAsync(db, slug, tracking: true, includeComments: true);
+        if (record?.TranslationOfId is Guid parentId && !record.IsDraft)
+        {
+            record = await db.Posts.Include(post => post.Comments).SingleAsync(post => post.Id == parentId);
+        }
         if (record is null || !CanViewPost(record, viewerUserName))
         {
             return null;
@@ -78,7 +127,7 @@ public sealed class BlogService(
             await db.SaveChangesAsync();
         }
 
-        return ToModel(record);
+        return record.IsDraft ? ToModel(record) : await LocalizedPostAsync(db, record, language);
     }
 
     public async Task<BlogPost?> UpdatePostAsync(string slug, string userName, string title, string summary, string body, string tags, string? series, string? thumbnailUrl = null, bool? isDraft = null, string? newSlug = null)
@@ -96,13 +145,7 @@ public sealed class BlogService(
             return null;
         }
 
-        var finalTitle = string.IsNullOrWhiteSpace(title) ? "제목 없음" : title.Trim();
-        var finalSummary = string.IsNullOrWhiteSpace(summary)
-            ? (string.IsNullOrWhiteSpace(body)
-                ? "내용을 요약하지 못했어요."
-                : (body.Trim().Length > 140 ? body.Trim()[..140] + "..." : body.Trim()))
-            : summary.Trim();
-        var finalBody = string.IsNullOrWhiteSpace(body) ? "내용이 없습니다." : body.Trim();
+        var (finalTitle, finalSummary, finalBody) = PrepareContent(title, summary, body, isDraft ?? post.IsDraft);
         var parsedTags = ParseTags(tags).Take(5).ToList();
         var parsedSeries = ParseSeries(series);
         var now = DateTime.UtcNow;
@@ -125,11 +168,7 @@ public sealed class BlogService(
 
         if (!string.IsNullOrWhiteSpace(newSlug))
         {
-            var slugs = await db.Posts
-                .AsNoTracking()
-                .Where(x => x.Id != post.Id)
-                .Select(x => x.Slug)
-                .ToListAsync();
+            var slugs = await GetReservedSlugsAsync(db.Posts.AsNoTracking().Where(x => x.Id != post.Id));
             post.Slug = CreateUniqueSlug(newSlug, slugs);
         }
 
@@ -318,11 +357,11 @@ public sealed class BlogService(
             .AsNoTracking()
             .Include(x => x.Comments)
             .Where(p => p.Author == normalized)
-            .Where(p => !p.IsDraft)
+            .Where(p => !p.IsDraft && p.TranslationOfId == null)
             .OrderByDescending(x => x.PublishedAt)
             .ToListAsync();
 
-        return records.Select(ToModel).ToList();
+        return await LocalizedPostsAsync(db, records);
     }
 
     public async Task<IReadOnlyList<BlogPost>> GetManageByAuthorAsync(string author)
@@ -484,19 +523,13 @@ public sealed class BlogService(
     public async Task<BlogPost> CreatePostAsync(string title, string author, string summary, string body, string tags, string? series, string? thumbnailUrl = null, bool isDraft = false, string? slug = null)
     {
         await using var db = await dbFactory.CreateDbContextAsync();
-        var finalTitle = string.IsNullOrWhiteSpace(title) ? "제목 없음" : title.Trim();
         var finalAuthor = string.IsNullOrWhiteSpace(author) ? "guest" : NormalizeUser(author);
-        var finalSummary = string.IsNullOrWhiteSpace(summary)
-            ? (string.IsNullOrWhiteSpace(body)
-                ? "내용을 요약하지 못했어요."
-                : (body.Trim().Length > 140 ? body.Trim()[..140] + "..." : body.Trim()))
-            : summary.Trim();
-        var finalBody = string.IsNullOrWhiteSpace(body) ? "내용이 없습니다." : body.Trim();
+        var (finalTitle, finalSummary, finalBody) = PrepareContent(title, summary, body, isDraft);
         var parsedTags = ParseTags(tags).Take(5).ToList();
         var parsedSeries = ParseSeries(series);
         var now = DateTime.UtcNow;
 
-        var slugs = await db.Posts.AsNoTracking().Select(x => x.Slug).ToListAsync();
+        var slugs = await GetReservedSlugsAsync(db.Posts.AsNoTracking());
         var newPost = new PostRecord
         {
             Title = finalTitle,
@@ -735,7 +768,7 @@ public sealed class BlogService(
         IQueryable<PostRecord> query = db.Posts.AsNoTracking();
         if (publishedOnly)
         {
-            query = query.Where(x => !x.IsDraft);
+            query = query.Where(x => !x.IsDraft && x.TranslationOfId == null);
         }
 
         if (includeComments)
@@ -744,7 +777,13 @@ public sealed class BlogService(
         }
 
         var records = await query.ToListAsync();
-        return records.Select(ToModel).ToList();
+        return publishedOnly ? await LocalizedPostsAsync(db, records) : records.Select(ToModel).ToList();
+    }
+
+    private static async Task<List<string>> GetReservedSlugsAsync(IQueryable<PostRecord> posts)
+    {
+        var rows = await posts.Select(post => new { post.Slug, post.PreviousSlug }).ToListAsync();
+        return rows.Select(row => row.Slug).Concat(rows.Select(row => row.PreviousSlug).OfType<string>()).ToList();
     }
 
     private static Task<PostRecord?> FindPostBySlugAsync(
@@ -766,7 +805,37 @@ public sealed class BlogService(
             query = query.Include(x => x.Revisions);
         }
 
-        return query.FirstOrDefaultAsync(x => x.Slug == normalizedSlug);
+        return query.FirstOrDefaultAsync(x => x.Slug == normalizedSlug || x.PreviousSlug == normalizedSlug);
+    }
+
+    private async Task<BlogPost> LocalizedPostAsync(SlogsDbContext db, PostRecord record, string? manualLanguage)
+    {
+        var original = record.Language ?? PostLanguages.Korean;
+        var translations = record.Language is null ? [] : await db.Posts.AsNoTracking()
+            .Where(post => !post.IsDraft && post.TranslationOfId == record.Id).ToArrayAsync();
+        var preferred = contentLanguage.For(manualLanguage);
+        var selected = translations.FirstOrDefault(post => post.Language == preferred) ?? record;
+        var reading = ToModel(record, selected, preferred);
+        reading.Language = selected.Language ?? original;
+        reading.AvailableLanguages = PostLanguages.Registered(original, translations.Select(post => post.Language));
+        return reading;
+    }
+
+    private async Task<List<BlogPost>> LocalizedPostsAsync(SlogsDbContext db, IReadOnlyList<PostRecord> records)
+    {
+        var language = contentLanguage.Current;
+        var ids = records.Where(record => record.Language is not null && record.Language != language).Select(record => record.Id).ToArray();
+        if (ids.Length == 0)
+        {
+            return records.Select(ToModel).ToList();
+        }
+
+        var translations = await db.Posts.AsNoTracking()
+            .Where(post => !post.IsDraft && post.Language == language && post.TranslationOfId.HasValue
+                && ids.Contains(post.TranslationOfId.Value))
+            .ToDictionaryAsync(post => post.TranslationOfId!.Value);
+        return records.Select(record => translations.TryGetValue(record.Id, out var translation)
+            ? ToModel(record, translation) : ToModel(record)).ToList();
     }
 
     private static bool CanDeleteComment(CommentRecord comment, string normalizedUser, bool isAdmin)
@@ -780,29 +849,35 @@ public sealed class BlogService(
                 StringComparison.OrdinalIgnoreCase);
     }
 
-    private static BlogPost ToModel(PostRecord record)
+    private static BlogPost ToModel(PostRecord record) => ToModel(record, record);
+
+    private static BlogPost ToModel(PostRecord record, PostRecord text, string? commentLanguage = null)
     {
         return new BlogPost
         {
             Id = record.Id,
-            Title = record.Title,
+            Title = text.Title,
+            Language = text.Language,
             Slug = record.Slug,
             Author = record.Author,
-            Summary = record.Summary,
-            ThumbnailUrl = record.ThumbnailUrl,
-            Body = record.Body,
+            Summary = text.Summary,
+            ThumbnailUrl = text.ThumbnailUrl,
+            Body = text.Body,
             PublishedAt = record.PublishedAt,
             UpdatedAt = record.UpdatedAt,
             IsDraft = record.IsDraft,
-            ReadTimeMinutes = record.ReadTimeMinutes,
+            ReadTimeMinutes = text.ReadTimeMinutes,
             ViewCount = record.ViewCount,
+            DisplayLabels = record.Id == text.Id ? [] : DeserializeList(record.TagsJson).Zip(DeserializeList(text.TagsJson))
+                .Concat(DeserializeList(record.SeriesJson).Zip(DeserializeList(text.SeriesJson)))
+                .GroupBy(pair => pair.First).ToDictionary(group => group.Key, group => group.First().Second),
             Tags = DeserializeList(record.TagsJson),
             Series = DeserializeList(record.SeriesJson),
             LikedBy = DeserializeSet(record.LikedByJson),
             BookmarkedBy = DeserializeSet(record.BookmarkedByJson),
             Comments = record.Comments
                 .OrderByDescending(x => x.CreatedAt)
-                .Select(ToModel)
+                .Select(comment => ToModel(comment, commentLanguage))
                 .ToList()
         };
     }
@@ -988,6 +1063,21 @@ public sealed class BlogService(
         return values.Count == 0 ? string.Empty : string.Join(", ", values.Select(x => $"{prefix}{x}"));
     }
 
+    private (string Title, string Summary, string Body) PrepareContent(string? title, string? summary, string? body, bool isDraft)
+    {
+        title = title?.Trim() ?? string.Empty;
+        summary = summary?.Trim() ?? string.Empty;
+        body = body?.Trim() ?? string.Empty;
+        // Keep empty draft fields editable. Translated hints belong to the reader's UI.
+        if (isDraft) return (title, summary, body);
+
+        var ui = new UiText(contentLanguage.Current);
+        if (title.Length == 0) title = ui["제목 없음"];
+        if (body.Length == 0) body = ui["내용이 없습니다."];
+        if (summary.Length == 0) summary = body.Length > 140 ? body[..140] + "..." : body;
+        return (title, summary, body);
+    }
+
     private static void ApplyPostContent(
         PostRecord post,
         string title,
@@ -1035,7 +1125,7 @@ public sealed class BlogService(
             Author = post.Author
         };
 
-    private static BlogComment ToModel(CommentRecord record)
+    private static BlogComment ToModel(CommentRecord record, string? language = null)
     {
         return new BlogComment
         {
@@ -1043,6 +1133,7 @@ public sealed class BlogService(
             Author = record.Author,
             AuthorNormalized = record.AuthorNormalized,
             Content = record.Content,
+            TranslatedContent = language is null ? null : ContentLanguage.Translation(record.EditionsJson, language),
             CreatedAt = record.CreatedAt,
             UpdatedAt = record.UpdatedAt,
             ParentCommentId = record.ParentCommentId
@@ -1133,7 +1224,7 @@ public sealed class BlogService(
         return slug;
     }
 
-    private static List<string> DeserializeList(string? json)
+    internal static List<string> DeserializeList(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
         {

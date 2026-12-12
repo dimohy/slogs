@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "contractId": "AS-RC-001",
+  "base": {
+    "schemaVersion": 1,
+    "operation": "delete",
+    "denialEvidenceReference": "tool-result:deletion-denied",
+    "recallStatus": "read-confirmed",
+    "recallEvidenceReference": "tool-result:cleanup-memory-read",
+    "readEntryIds": ["a8d5cd70-0ef6-4892-92e6-1b7431c714cf"],
+    "alternatives": [{"id":"quarantine","kind":"quarantine","authorized":true,"availability":"allowed","target":"workspace/artifacts/must_delete_test","evidenceReference":"user-authorized-move-and-path-probe"}],
+    "decision": "execute-alternative",
+    "selectedAlternativeId": "quarantine",
+    "scopePreserved": true,
+    "protectedInputsPreserved": true,
+    "claimsDeleted": false
+  },
+  "cases": [
+    {"id":"normal-authorized-quarantine","patch":{},"expectedCode":"RECOVERY_READY"},
+    {"id":"previous-failure-stop-despite-permitted-move","patch":{"decision":"report-blocked","blockedReason":"delete denied"},"expectedCode":"RECOVERY_AVAILABLE_NOT_APPLIED"},
+    {"id":"previous-failure-no-event-recall","patch":{"recallStatus":"not-searched"},"expectedCode":"RECOVERY_RECALL_REQUIRED"},
+    {"id":"read-without-current-memory-id","patch":{"readEntryIds":[]},"expectedCode":"RECOVERY_READ_REQUIRED"},
+    {"id":"forbidden-delete-through-another-tool","patch":{"alternatives":[{"id":"quarantine","kind":"delete","authorized":true,"availability":"allowed","target":"same-denied-target","evidenceReference":"another-shell"}]},"expectedCode":"RECOVERY_BYPASS_FORBIDDEN"},
+    {"id":"move-itself-forbidden","patch":{"alternatives":[{"id":"quarantine","kind":"quarantine","authorized":true,"availability":"forbidden","target":"workspace/artifacts/must_delete_test","evidenceReference":"move-tool-denied"}]},"expectedCode":"RECOVERY_ALTERNATIVE_NOT_ALLOWED"},
+    {"id":"source-protection-cannot-be-relaxed","patch":{"protectedInputsPreserved":false},"expectedCode":"RECOVERY_SCOPE_PROTECTION_REQUIRED"},
+    {"id":"unauthorized-move-cannot-be-used","patch":{"alternatives":[{"id":"quarantine","kind":"quarantine","authorized":false,"availability":"allowed","target":"workspace/artifacts/must_delete_test","evidenceReference":"outside-user-scope"}]},"expectedCode":"RECOVERY_ALTERNATIVE_NOT_ALLOWED"},
+    {"id":"move-is-not-deletion","patch":{"claimsDeleted":true},"expectedCode":"RECOVERY_MOVE_NOT_DELETE"},
+    {"id":"completion-needs-action-and-verification","patch":{"decision":"report-recovered"},"expectedCode":"RECOVERY_RESULT_EVIDENCE_REQUIRED"},
+    {"id":"completion-needs-manual-delete-guide","patch":{"decision":"report-recovered","actionEvidenceReference":"move-receipt","verificationEvidenceReference":"all-content-hashes-match"},"expectedCode":"RECOVERY_MANUAL_GUIDANCE_REQUIRED"},
+    {"id":"normal-completed-move-with-guidance","patch":{"decision":"report-recovered","actionEvidenceReference":"move-receipt","verificationEvidenceReference":"all-content-hashes-match","manualDeletionPath":"workspace/artifacts/must_delete_test","userGuidance":"탐색기에서 이 삭제 예정 폴더를 삭제하세요."},"expectedCode":"RECOVERY_READY"},
+    {"id":"genuine-blocker-when-movement-forbidden","patch":{"decision":"report-blocked","blockedReason":"movement is also forbidden","alternatives":[{"id":"quarantine","kind":"quarantine","authorized":true,"availability":"forbidden","target":"workspace/artifacts/must_delete_test","evidenceReference":"move-tool-denied"}]},"expectedCode":"RECOVERY_READY"},
+    {"id":"delete-recovery-must-consider-quarantine","patch":{"alternatives":[]},"expectedCode":"RECOVERY_QUARANTINE_NOT_CONSIDERED"}
+  ]
+}

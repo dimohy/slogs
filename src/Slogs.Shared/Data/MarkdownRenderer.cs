@@ -1,5 +1,7 @@
 using System.Net;
 using Markdig;
+using Markdig.Syntax;
+using Markdig.Syntax.Inlines;
 
 namespace Slogs.Data;
 
@@ -16,14 +18,29 @@ public static class MarkdownRenderer
     {
         if (string.IsNullOrWhiteSpace(markdown))
         {
-            return "<p class=\"text-slate-500\">내용이 없습니다.</p>";
+            return string.Empty;
         }
 
         return Markdown.ToHtml(markdown, Pipeline.Value);
     }
 
+    public static IEnumerable<string> LinkDestinations(string markdown)
+    {
+        var document = Markdown.Parse(markdown, Pipeline.Value);
+        foreach (var node in document.Descendants())
+        {
+            if (node is LinkInline { IsImage: false, Url: { Length: > 0 } url })
+                yield return url;
+            else if (node is AutolinkInline { IsEmail: false } link)
+                yield return link.Url;
+        }
+    }
+
     public static MarkdownImage? FindFirstImage(string? markdown)
         => FindImages(markdown).FirstOrDefault();
+
+    public static string ToPlainText(string markdown)
+        => Markdown.ToPlainText(markdown, Pipeline.Value).Trim();
 
     public static IReadOnlyList<MarkdownImage> FindImages(string? markdown)
     {

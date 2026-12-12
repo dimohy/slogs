@@ -30,20 +30,28 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!Visible)
+        try
         {
-            observerAttached = false;
-            return;
-        }
+            if (!Visible)
+            {
+                observerAttached = false;
+                return;
+            }
 
-        if (observerAttached)
+            if (observerAttached)
+            {
+                return;
+            }
+
+            selfReference ??= DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("slogsInfiniteScroll.observe", sentinel, selfReference);
+            observerAttached = true;
+
+        }
+        catch (JSException ex)
         {
-            return;
+            throw new InvalidOperationException("Browser operation failed: OnAfterRenderAsync.", ex);
         }
-
-        selfReference ??= DotNetObjectReference.Create(this);
-        await JS.InvokeVoidAsync("slogsInfiniteScroll.observe", sentinel, selfReference);
-        observerAttached = true;
     }
 
     [JSInvokable]

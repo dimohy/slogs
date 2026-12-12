@@ -2,39 +2,39 @@
 @inject SlogsAuthState AuthState
 @inject NavigationManager Navigation
 
-<PageTitle>지식 로그 연결</PageTitle>
-<SeoHead Title="지식 로그 연결 | slogs" Description="슬로거 홈 정체성, Agent, LLM Wiki 기억, Obsidian 노트 Vault, 공개을 한 연결 계층으로 이어 둡니다." NoIndex="true" />
+<PageTitle>@(Ui["설정"])</PageTitle>
+<SeoHead Title="설정 | slogs" Description="프로필과 MCP 연결, Obsidian 동기화 설정을 관리합니다." NoIndex="true" />
 
 @if (CurrentUser is null)
 {
-    <p class="rounded-2xl border border-slate-200 bg-white p-4 text-slate-500">슬로거 홈 정체성과 연결 권한을 보려면 지식 로그 홈으로 돌아가야 합니다. <a class="font-semibold underline" href="@GetLoginHref()">지식 로그로 돌아가기</a></p>
+    <p class="rounded-2xl border border-slate-200 bg-white p-4 text-slate-500">프로필과 연결 권한을 보려면 로그인해야 합니다. <a class="font-semibold underline" href="@GetLoginHref()">@(Ui["로그인"])</a></p>
 }
 else
 {
     <section class="space-y-5">
         <div class="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
             <div>
-                <h1 class="text-2xl font-bold text-slate-900">지식 로그 연결</h1>
-                <p class="mt-1 text-sm text-slate-500">@CurrentUser.DisplayName 님의 슬로거 홈 정체성, Agent, 기억, 로컬 노트, 공개을 한 연결 계층으로 이어 둡니다.</p>
+                <h1 class="text-2xl font-bold text-slate-900">@(Ui["설정"])</h1>
+                <p class="mt-1 text-sm text-slate-500">@CurrentUser.DisplayName 님의 프로필과 MCP 연결, Obsidian 동기화를 설정합니다.</p>
             </div>
         </div>
 
         <section class="settings-connection-layer rounded-2xl border border-slate-200 bg-white p-5" data-settings-connection-layer>
             <div class="max-w-3xl">
-                <p class="text-xs font-bold text-slate-500">연결 계층</p>
-                <h2 class="mt-1 text-xl font-black text-slate-900">기억과 노트가 공개로 이어지는 경로</h2>
-                <p class="mt-2 text-sm leading-6 text-slate-600">Agent는 비공개 기억을 검색하고, Obsidian은 로컬 노트를 원격 노트 Vault에 남기며, 검토된 태그는 게시전 로그과 공개로 이어집니다.</p>
+                <p class="text-xs font-bold text-slate-500">@(Ui["연결 설정"])</p>
+                <h2 class="mt-1 text-xl font-black text-slate-900">MCP와 Obsidian 설정</h2>
+                <p class="mt-2 text-sm leading-6 text-slate-600">Agent는 비공개 기억을 검색합니다. Obsidian에서는 노트를 동기화하고 설정에 따라 초안이나 기억으로 저장할 수 있습니다.</p>
             </div>
             <div class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-600" data-settings-connection-status>
-                <span>슬로거 홈 정체성</span>
+                <span>@(Ui["프로필"])</span>
                 <span class="text-slate-300">/</span>
                 <span>Agent 권한</span>
                 <span class="text-slate-300">/</span>
                 <span>LLM Wiki 기억</span>
                 <span class="text-slate-300">/</span>
-                <span>노트 Vault</span>
+                <span>@(Ui["노트 Vault"])</span>
                 <span class="text-slate-300">/</span>
-                <span>소유자 전용 게시전 로그</span>
+                <span>나만 볼 수 있는 초안</span>
                 <span class="text-slate-300">/</span>
                 <span>공개</span>
             </div>
@@ -43,31 +43,38 @@ else
                    href="/me/settings#agent-mcp-connection"
                    data-settings-connection-step="agent">
                     <span class="block text-sm font-black text-slate-900">Agent</span>
-                    <span class="mt-1 block text-xs leading-5 text-slate-500">비공개 기억을 검색해 소유자 전용 게시전 로그로 이어 둡니다.</span>
+                    <span class="mt-1 block text-xs leading-5 text-slate-500">AI가 기억을 검색하고 요청에 따라 초안을 작성합니다.</span>
                 </a>
                 <a class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 transition hover:bg-slate-100"
                    href="/me/llm-wiki/search"
                    data-settings-connection-step="memory">
                     <span class="block text-sm font-black text-slate-900">LLM Wiki</span>
-                    <span class="mt-1 block text-xs leading-5 text-slate-500">판단 기준과 작업 맥락을 찾아 게시전 로그로 이어 씁니다.</span>
+                    <span class="mt-1 block text-xs leading-5 text-slate-500">저장된 결정과 선호, 작업 절차를 검색합니다.</span>
                 </a>
                 <a class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 transition hover:bg-slate-100"
                    href="/me/settings#obsidian-sync-connection"
                    data-settings-connection-step="obsidian">
                     <span class="block text-sm font-black text-slate-900">Obsidian 노트 Vault</span>
-                    <span class="mt-1 block text-xs leading-5 text-slate-500">frontmatter 태그를 게시전 로그과 LLM Wiki 기억으로 이어 둡니다.</span>
+                    <span class="mt-1 block text-xs leading-5 text-slate-500">노트의 frontmatter 설정에 따라 초안이나 기억으로 동기화합니다.</span>
                 </a>
                 <a class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 transition hover:bg-slate-100"
                    href="/write"
                    data-settings-connection-step="log">
-                    <span class="block text-sm font-black text-slate-900">게시전 로그 정리</span>
-                    <span class="mt-1 block text-xs leading-5 text-slate-500">검토된 기억과 노트를 게시전 로그로 정리하고 필요할 때 공개합니다.</span>
+                    <span class="block text-sm font-black text-slate-900">@(Ui["초안 정리"])</span>
+                    <span class="mt-1 block text-xs leading-5 text-slate-500">검토된 기억과 노트를 초안으로 정리하고 필요할 때 공개합니다.</span>
                 </a>
             </div>
         </section>
 
         <ProfileSettingsForm />
         <LlmWikiMcpSettings />
+        @if (CurrentUser.CanSwitchToAdminMode)
+        {
+            <section class="rounded-2xl border border-slate-200 bg-white p-5" id="account-switch">
+                <h2 class="mb-3 text-lg font-bold text-slate-900">@Ui["계정 전환"]</h2>
+                <AdminAccountSwitch ButtonClass="forum-button" />
+            </section>
+        }
     </section>
 }
 
@@ -86,7 +93,11 @@ else
     private string GetLoginHref()
     {
         var uri = new Uri(Navigation.Uri);
-        var safeReturn = string.IsNullOrWhiteSpace(uri.Query) ? uri.AbsolutePath : uri.PathAndQuery;
+        var fragment = ObsidianSection == "obsidian" ? "#obsidian-sync-connection" : uri.Fragment;
+        var safeReturn = uri.PathAndQuery + fragment;
         return $"/login?returnUrl={Uri.EscapeDataString(safeReturn)}";
     }
+
+    [SupplyParameterFromQuery(Name = "section")]
+    public string? ObsidianSection { get; set; }
 }

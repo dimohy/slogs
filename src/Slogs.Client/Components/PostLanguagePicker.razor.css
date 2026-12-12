@@ -1,0 +1,10 @@
+.post-language-picker {
+    display: inline-block;
+}
+.post-language-picker .slogs-language-picker__options {
+    inset-inline: auto 0;
+}
+.post-language-single {
+    color: var(--theme-text-muted);
+    font-size: .75rem;
+}

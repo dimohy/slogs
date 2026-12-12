@@ -12,7 +12,7 @@ namespace Slogs.Data.CompiledModels
     public partial class SlogsDbContextModel
     {
         private SlogsDbContextModel()
-            : base(skipDetectChanges: false, modelId: new Guid("02945d43-d6d9-4072-874f-3eec924b3384"), entityTypeCount: 13)
+            : base(skipDetectChanges: false, modelId: new Guid("9a24a01b-5826-4206-bbee-310e56cca55d"), entityTypeCount: 14)
         {
         }
 
@@ -21,6 +21,7 @@ namespace Slogs.Data.CompiledModels
             var commentRecord = CommentRecordEntityType.Create(this);
             var externalLoginRecord = ExternalLoginRecordEntityType.Create(this);
             var followRecord = FollowRecordEntityType.Create(this);
+            var llmWikiAttachmentRecord = LlmWikiAttachmentRecordEntityType.Create(this);
             var llmWikiEntryRecord = LlmWikiEntryRecordEntityType.Create(this);
             var llmWikiEntrySourceRecord = LlmWikiEntrySourceRecordEntityType.Create(this);
             var llmWikiMcpTokenRecord = LlmWikiMcpTokenRecordEntityType.Create(this);
@@ -36,6 +37,7 @@ namespace Slogs.Data.CompiledModels
             ExternalLoginRecordEntityType.CreateForeignKey1(externalLoginRecord, userRecord);
             FollowRecordEntityType.CreateForeignKey1(followRecord, userRecord);
             FollowRecordEntityType.CreateForeignKey2(followRecord, userRecord);
+            LlmWikiAttachmentRecordEntityType.CreateForeignKey1(llmWikiAttachmentRecord, llmWikiEntryRecord);
             LlmWikiEntryRecordEntityType.CreateForeignKey1(llmWikiEntryRecord, userRecord);
             LlmWikiEntrySourceRecordEntityType.CreateForeignKey1(llmWikiEntrySourceRecord, llmWikiEntryRecord);
             LlmWikiMcpTokenRecordEntityType.CreateForeignKey1(llmWikiMcpTokenRecord, userRecord);
@@ -45,11 +47,13 @@ namespace Slogs.Data.CompiledModels
             ObsidianVaultFileRecordEntityType.CreateForeignKey2(obsidianVaultFileRecord, obsidianVaultRecord);
             ObsidianVaultFileVersionRecordEntityType.CreateForeignKey1(obsidianVaultFileVersionRecord, userRecord);
             ObsidianVaultRecordEntityType.CreateForeignKey1(obsidianVaultRecord, userRecord);
+            PostRecordEntityType.CreateForeignKey1(postRecord, postRecord);
             PostRevisionRecordEntityType.CreateForeignKey1(postRevisionRecord, postRecord);
 
             CommentRecordEntityType.CreateAnnotations(commentRecord);
             ExternalLoginRecordEntityType.CreateAnnotations(externalLoginRecord);
             FollowRecordEntityType.CreateAnnotations(followRecord);
+            LlmWikiAttachmentRecordEntityType.CreateAnnotations(llmWikiAttachmentRecord);
             LlmWikiEntryRecordEntityType.CreateAnnotations(llmWikiEntryRecord);
             LlmWikiEntrySourceRecordEntityType.CreateAnnotations(llmWikiEntrySourceRecord);
             LlmWikiMcpTokenRecordEntityType.CreateAnnotations(llmWikiMcpTokenRecord);

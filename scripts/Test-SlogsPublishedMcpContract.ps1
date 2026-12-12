@@ -41,10 +41,13 @@ foreach ($toolType in $contract.requiredToolTypes) {
         throw "Required MCP tool type is not registered in Program.cs: $typeName"
     }
 
-    $toolSource = Get-Content -LiteralPath $toolSourcePath -Raw
+    $toolSource = (Get-ChildItem -LiteralPath (Split-Path -Parent $toolSourcePath) -Filter '*.cs' -File | ForEach-Object {
+        $text = Get-Content -LiteralPath $_.FullName -Raw
+        if ([regex]::IsMatch($text, "\bclass\s+$([regex]::Escape($typeName))\b")) { $text }
+    }) -join "`n"
     foreach ($toolNameValue in $toolType.tools) {
         $toolName = [string]$toolNameValue
-        $attributePattern = "McpServerTool\s*\(\s*Name\s*=\s*`"$([regex]::Escape($toolName))`"\s*\)"
+        $attributePattern = "McpServerTool\s*\(\s*Name\s*=\s*`"$([regex]::Escape($toolName))`"(?:\s*,\s*(?:ReadOnly|Destructive)\s*=\s*(?:true|false))*\s*\)"
         $sourceDeclared = [regex]::IsMatch($toolSource, $attributePattern)
         $published = $assemblyText.Contains($toolName, [StringComparison]::Ordinal)
         $checks.Add([ordered]@{

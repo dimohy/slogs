@@ -1,0 +1,58 @@
+<article data-link-reply="@Reply.Id" id="@(Preview ? null : Anchor(Reply.Id))"
+         class="@(Preview ? "forum-reply forum-reply-preview" : "forum-reply")"
+         tabindex="@(Preview ? null : "-1")">
+    <header>
+        <b>@($"@{Reply.Author}")</b>
+        @if (Reply.Author == TopicAuthor)
+        {
+            <span class="forum-reply-badge">@(Ui["글쓴이"])</span>
+        }
+        @if (Reply.IsFollowUp)
+        {
+            <span class="forum-reply-badge forum-reply-follow-up">@(Ui["후속 글"])</span>
+        }
+        @if (Preview)
+        {
+            <time class="forum-meta" datetime="@Reply.CreatedAt.ToString("O")">@ForumUi.Time(Ui, Reply.CreatedAt)</time>
+        }
+        else
+        {
+            <a class="forum-meta" href="@Link(Reply.Id)" aria-label="@(Ui["이 답글의 링크"])">
+                <time datetime="@Reply.CreatedAt.ToString("O")">@ForumUi.Time(Ui, Reply.CreatedAt)</time>
+            </a>
+        }
+        @if (Accepted)
+        {
+            <span class="forum-resolved">@(Ui["채택된 답변"])</span>
+        }
+    </header>
+    @if (Parent is { } parent)
+    {
+        <a class="forum-reply-context" href="@Link(parent.Id)">
+            <span aria-hidden="true">↳</span> @(Ui.Format("@{0} 님의 글에 답글", parent.Author))
+        </a>
+    }
+    @if (Reply.IsMarkdown)
+    {
+        <MarkdownPreview Value="@Reply.Body" Class="forum-reply-markdown" />
+    }
+    else
+    {
+        <p class="forum-reply-text">@Reply.Body</p>
+    }
+    @ChildContent
+</article>
+
+@code {
+    [Parameter, EditorRequired] public ForumReply Reply { get; set; } = default!;
+    [Parameter, EditorRequired] public string TopicAuthor { get; set; } = "";
+    [Parameter, EditorRequired] public string TopicPath { get; set; } = "";
+    [Parameter] public bool Preview { get; set; }
+    [Parameter] public bool Accepted { get; set; }
+    [Parameter] public ForumReply? Parent { get; set; }
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    public static string Anchor(Guid id) => $"reply-{id:D}";
+
+    private string Link(Guid id) => $"{TopicPath}#{Anchor(id)}";
+}

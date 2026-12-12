@@ -1,42 +1,102 @@
 @implements IAsyncDisposable
 @inject IJSRuntime JS
 
-<div class="slogs-markdown-editor" data-card-click-ignore>
+<div id="@FocusId" class="slogs-markdown-editor" data-card-click-ignore aria-label="@(Ui["본문 편집기"])"
+     tabindex="@(FocusId is null ? null : "-1")">
     <div id="@editorId"></div>
+    @if (ShowImagePicker)
+    {
+        <div class="forum-image-tools">
+            <label class="forum-image-picker">
+                @(Ui["이미지 첨부"])
+                <input type="file" class="sr-only" accept="image/png,image/jpeg,image/gif,image/webp" multiple @ref="picker" />
+            </label>
+        </div>
+    }
+    <p class="slogs-markdown-editor__help">@(Ui["편집할 부분을 누르면 마크다운 기호가 보입니다. 이미지는 본문에 붙여넣을 수 있습니다."])</p>
+    @if (error is not null)
+    {
+        <p class="slogs-markdown-editor__error" role="alert">@error</p>
+    }
+    else if (!isInitialized)
+    {
+        <p class="slogs-markdown-editor__help" role="status">@(Ui["본문 편집기를 여는 중입니다."])</p>
+    }
 </div>
 
 @code {
     private readonly string editorId = $"slogs-markdown-editor-{Guid.NewGuid():N}";
     private DotNetObjectReference<MarkdownEditor>? dotNetReference;
+    private ElementReference picker;
     private bool isInitialized;
+    private bool isInitializing;
+    private string? error;
     private string currentEditorValue = string.Empty;
 
     [Parameter] public string Value { get; set; } = string.Empty;
     [Parameter] public EventCallback<string> ValueChanged { get; set; }
-    [Parameter] public string Placeholder { get; set; } = "Markdown으로 로그 본문을 남기세요.";
     [Parameter] public int MinHeight { get; set; } = 360;
+    [Parameter] public string ImageUploadPath { get; set; } = "/editor/images";
+    [Parameter] public bool ShowImagePicker { get; set; }
+    [Parameter] public string? LabelId { get; set; }
+    [Parameter] public string? FocusId { get; set; }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        var normalizedValue = Value ?? string.Empty;
-
-        if (!isInitialized)
+        if (error is not null || isInitializing) return;
+        try
         {
-            dotNetReference = DotNetObjectReference.Create(this);
-            currentEditorValue = normalizedValue;
-            await JS.InvokeVoidAsync("slogsMarkdownEditor.init", editorId, dotNetReference, normalizedValue, new
+            var normalizedValue = Value ?? string.Empty;
+
+            if (!isInitialized)
             {
-                placeholder = Placeholder,
-                minHeight = MinHeight
-            });
-            isInitialized = true;
-            return;
-        }
+                isInitializing = true;
+                dotNetReference ??= DotNetObjectReference.Create(this);
+                currentEditorValue = normalizedValue;
+                await JS.InvokeVoidAsync("slogsMarkdownEditor.init", editorId, dotNetReference, normalizedValue, new
+                {
+                    placeholder = Ui.MarkdownPlaceholder,
+                    minHeight = MinHeight,
+                    uploadPath = ImageUploadPath,
+                    labelId = LabelId
+                }, ShowImagePicker ? picker : (ElementReference?)null);
+                isInitialized = true;
+                StateHasChanged();
+                return;
+            }
 
-        if (!string.Equals(normalizedValue, currentEditorValue, StringComparison.Ordinal))
+            if (!string.Equals(normalizedValue, currentEditorValue, StringComparison.Ordinal))
+            {
+                currentEditorValue = normalizedValue;
+                await JS.InvokeVoidAsync("slogsMarkdownEditor.setValue", editorId, normalizedValue);
+            }
+
+        }
+        catch (JSDisconnectedException)
         {
-            currentEditorValue = normalizedValue;
-            await JS.InvokeVoidAsync("slogsMarkdownEditor.setValue", editorId, normalizedValue);
+            // Navigation can close the circuit during initialization.
+        }
+        catch (JSException)
+        {
+            error = Ui["본문 편집기를 불러오지 못했습니다. 페이지를 새로고침해 주세요."];
+            StateHasChanged();
+        }
+        finally
+        {
+            isInitializing = false;
+        }
+    }
+
+    public async Task<string?> ReadValueAsync()
+    {
+        if (!isInitialized) return null;
+        try
+        {
+            return await JS.InvokeAsync<string?>("slogsMarkdownEditor.getValue", editorId);
+        }
+        catch (JSDisconnectedException)
+        {
+            return null;
         }
     }
 
@@ -49,7 +109,7 @@
 
     public async ValueTask DisposeAsync()
     {
-        if (isInitialized)
+        if (dotNetReference is not null)
         {
             try
             {

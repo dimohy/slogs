@@ -7,7 +7,7 @@ namespace Slogs.Tests;
 public sealed class PublishedMcpContractTests
 {
     [Fact]
-    public void RequiredOrganizationCorpusToolsAreDeclaredAndRegistered()
+    public void RequiredToolsAreDeclaredAndRegistered()
     {
         var root = FindRepositoryRoot();
         var contractPath = Path.Combine(root, "tests", "Fixtures", "slogs-required-mcp-tools.v1.json");
@@ -19,13 +19,14 @@ public sealed class PublishedMcpContractTests
             var typeName = toolType.GetProperty("typeName").GetString()!;
             var sourcePath = Path.Combine(root, "src", "Slogs", "Data", $"{typeName}.cs");
             Assert.True(File.Exists(sourcePath), $"Required MCP tool source is missing: {sourcePath}");
-            var source = File.ReadAllText(sourcePath);
+            var source = string.Join("\n", Directory.EnumerateFiles(Path.GetDirectoryName(sourcePath)!, "*.cs")
+                .Select(File.ReadAllText).Where(text => Regex.IsMatch(text, $@"\bclass\s+{Regex.Escape(typeName)}\b")));
             Assert.Matches($@"\.WithTools\s*<\s*{Regex.Escape(typeName)}\s*>\s*\(\s*\)", program);
 
             foreach (var tool in toolType.GetProperty("tools").EnumerateArray())
             {
                 var toolName = tool.GetString()!;
-                Assert.Matches($@"McpServerTool\s*\(\s*Name\s*=\s*""{Regex.Escape(toolName)}""\s*\)", source);
+                Assert.Matches($@"McpServerTool\s*\(\s*Name\s*=\s*""{Regex.Escape(toolName)}""(?:\s*,\s*(?:ReadOnly|Destructive)\s*=\s*true)?\s*\)", source);
             }
         }
     }

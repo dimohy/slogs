@@ -1,13 +1,20 @@
 @inject SlogsAuthState AuthState
 
-<Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
-    <Found Context="routeData">
-        <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
-        <FocusOnNavigate RouteData="routeData" Selector="h1" />
-    </Found>
-</Router>
+<CascadingValue Value="@text" IsFixed="true">
+    <Router AppAssembly="typeof(Program).Assembly" NotFoundPage="typeof(Pages.NotFound)">
+        <Found Context="routeData">
+            <RouteView RouteData="routeData" DefaultLayout="typeof(Layout.MainLayout)" />
+            <FocusOnNavigate RouteData="routeData" Selector="h1" />
+        </Found>
+    </Router>
+</CascadingValue>
 
 @code {
+    [Parameter]
+    public string Language { get; set; } = PostLanguages.English;
+
+    private UiText text = UiText.Default;
+
     [PersistentState]
     public bool AuthStateWasInitialized { get; set; }
 
@@ -16,6 +23,7 @@
 
     protected override async Task OnInitializedAsync()
     {
+        text = new UiText(Language);
         if (AuthStateWasInitialized)
         {
             AuthState.Restore(PrerenderedUser);

@@ -14,6 +14,38 @@ namespace Slogs.Tests;
 
 public sealed class ObsidianVaultServiceTests
 {
+    [Theory]
+    [InlineData("ko")]
+    [InlineData("en")]
+    [InlineData("zh-Hans")]
+    [InlineData("ja")]
+    public async Task QuickStartSampleMapsToAnOwnerOnlyDraft(string language)
+    {
+        await using var fixture = await TestFixture.CreateAsync();
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null && !File.Exists(Path.Combine(directory.FullName, "Slogs.slnx")))
+        {
+            directory = directory.Parent;
+        }
+        Assert.NotNull(directory);
+        var sample = await File.ReadAllTextAsync(Path.Combine(directory.FullName, "src", "Slogs",
+            "wwwroot", "samples", "first-note", language + ".md"));
+        var vault = await fixture.Obsidian.GetOrCreateVaultAsync("alice", new ObsidianVaultCreateRequest("First note"));
+        var upload = await fixture.Obsidian.UpsertFileAsync("alice", vault.Id,
+            new ObsidianVaultFileUpsertRequest("slogs-first-note.md", sample));
+        Assert.NotNull(upload);
+
+        var mapped = await fixture.Obsidian.MapToPostAsync("alice", vault.Id,
+            new ObsidianVaultPostMappingRequest("slogs-first-note.md"), fixture.Blog);
+
+        Assert.NotNull(mapped);
+        Assert.True(mapped.Post.IsDraft);
+        Assert.StartsWith("# Slogs ", mapped.Post.Body);
+        Assert.Null(await fixture.Blog.GetBySlugAsync(mapped.Slug));
+        Assert.Null(await fixture.Blog.GetBySlugAsync(mapped.Slug, "bob"));
+        Assert.NotNull(await fixture.Blog.GetBySlugAsync(mapped.Slug, "alice"));
+    }
+
     [Fact]
     public async Task UpsertMarkdownStoresCursorAndRejectsStaleBaseVersion()
     {
@@ -348,11 +380,13 @@ public sealed class ObsidianVaultServiceTests
         {
             this.connection = connection;
             this.services = services;
+            Blog = services.GetRequiredService<BlogService>();
             Obsidian = services.GetRequiredService<ObsidianVaultService>();
             Auth = services.GetRequiredService<AuthService>();
             StorageQuota = services.GetRequiredService<ObsidianStorageQuotaService>();
         }
 
+        public BlogService Blog { get; }
         public ObsidianVaultService Obsidian { get; }
 
         public AuthService Auth { get; }
@@ -374,6 +408,10 @@ public sealed class ObsidianVaultServiceTests
             services.AddHttpContextAccessor();
             services.AddSingleton<IWebHostEnvironment>(_ => new TestWebHostEnvironment());
             services.AddDbContextFactory<SlogsDbContext>(options => options.UseSqlite(connection));
+            services.AddScoped<BlogService>();
+            services.AddScoped<EditorImageStorage>();
+            services.AddScoped<PostImageService>();
+            services.AddScoped<ContentLanguage>();
             services.AddScoped<ObsidianVaultService>();
             services.AddScoped<AuthService>();
             services.AddScoped<ObsidianStorageQuotaService>();
@@ -427,6 +465,7 @@ public sealed class ObsidianVaultServiceTests
 
         private static async Task EnsureAdminRenameSupportTablesAsync(SlogsDbContext db)
         {
+            await db.Database.ExecuteSqlRawAsync(LlmWikiCorrectionTurns.CreateTable);
             await db.Database.ExecuteSqlRawAsync(
                 """
                 CREATE TABLE IF NOT EXISTS "PostImages" (

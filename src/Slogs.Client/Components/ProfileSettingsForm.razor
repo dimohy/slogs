@@ -25,10 +25,10 @@
                         }
                     </div>
                     <div>
-                        <p class="text-xs font-bold text-slate-500">슬로거 홈</p>
-                        <h2 class="mt-1 text-xl font-black text-slate-900">슬로거 홈 정체성</h2>
+                        <p class="text-xs font-bold text-slate-500">@(Ui["슬로거 목록"])</p>
+                        <h2 class="mt-1 text-xl font-black text-slate-900">@(Ui["프로필"])</h2>
                         <p class="mt-1 text-sm font-semibold text-slate-500">@GetProfileAddress()</p>
-                        <p class="mt-1 text-xs leading-5 text-slate-500">공개 지식 로그 홈에 보일 이름, 이미지, 짧은 소개를 정리합니다.</p>
+                        <p class="mt-1 text-xs leading-5 text-slate-500">블로그에 보일 이름, 이미지, 짧은 소개를 정리합니다.</p>
                     </div>
                 </div>
             </div>
@@ -40,7 +40,7 @@
                 </div>
 
                 <label class="grid gap-1 text-sm font-semibold text-slate-700" for="profile-display-name">
-                    표시 이름
+                    @(Ui["표시 이름"])
                     <input id="profile-display-name"
                            class="rounded-2xl border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
                            maxlength="80"
@@ -50,7 +50,7 @@
                 </label>
 
                 <label class="grid gap-1 text-sm font-semibold text-slate-700" for="profile-email">
-                    이메일
+                    @(Ui["이메일"])
                     <input id="profile-email"
                            class="rounded-2xl border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
                            type="email"
@@ -61,7 +61,7 @@
                 </label>
 
                 <label class="grid gap-1 text-sm font-semibold text-slate-700 md:col-span-2" for="profile-image-url">
-                    슬로거 홈 이미지 URL
+                    @(Ui["슬로거 홈 이미지 URL"])
                     <input id="profile-image-url"
                            class="rounded-2xl border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
                            maxlength="500"
@@ -71,7 +71,7 @@
                 </label>
 
                 <label class="grid gap-1 text-sm font-semibold text-slate-700 md:col-span-2" for="profile-bio">
-                    홈 소개
+                    @(Ui["홈 소개"])
                     <textarea id="profile-bio"
                               class="min-h-28 rounded-2xl border border-slate-300 px-3 py-2 text-sm font-normal text-slate-900"
                               maxlength="280"
@@ -85,7 +85,7 @@
                 <button class="w-fit rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60"
                         type="submit"
                         disabled="@isSavingProfile">
-                    @(isSavingProfile ? "정체성 저장 중..." : "홈 정체성 저장")
+                    @(isSavingProfile ? Ui["프로필 저장 중..."] : Ui["프로필 저장"])
                 </button>
             </div>
 
@@ -160,15 +160,15 @@
             {
                 AuthState.Restore(result.User);
                 InitializeProfileForm(result.User, force: true);
-                profileMessage = "슬로거 홈 정체성이 저장되었습니다.";
+                profileMessage = Ui["프로필이 저장되었습니다."];
                 return;
             }
 
-            profileError = MapProfileError(result.Error, result.Status == 401 ? "슬로거 홈 정체성을 바꾸려면 지식 로그 홈으로 돌아가야 합니다." : "홈 정체성 저장에 실패했습니다.");
+            profileError = MapProfileError(result.Error, result.Status == 401 ? "프로필을 바꾸려면 로그인해야 합니다." : "프로필 저장에 실패했습니다.");
         }
         catch (Exception)
         {
-            profileError = "홈 정체성 저장 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.";
+            profileError = "프로필 저장 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.";
         }
         finally
         {

@@ -12,6 +12,23 @@ namespace Slogs.Tests;
 public sealed class BlogRevisionTests
 {
     [Fact]
+    public async Task EmptyDraftFieldsStayEmptyAcrossSavesAndUseTheReadersLanguage()
+    {
+        await using var fixture = await BlogRevisionFixture.CreateAsync();
+        var draft = await fixture.Blog.CreatePostAsync("Title", "alice", "", "", "", null, isDraft: true);
+        Assert.Empty(draft.Body);
+        Assert.Empty(draft.Summary);
+        await fixture.Blog.UpdatePostAsync(draft.Slug, "alice", "", "", "Keep 원문", "", null, isDraft: true);
+        var reopened = await fixture.Blog.GetBySlugAsync(draft.Slug, "alice");
+        Assert.NotNull(reopened);
+        Assert.Empty(reopened.Title);
+        Assert.Equal("Keep 원문", reopened.Body);
+        Assert.Equal("Untitled", new UiText("en").PostTitle(reopened));
+        Assert.Equal("제목 없음", new UiText("ko").PostTitle(reopened));
+        Assert.Empty(reopened.Title);
+    }
+
+    [Fact]
     public async Task RevisionListReturnsSummariesAndDetailReturnsDiff()
     {
         await using var fixture = await BlogRevisionFixture.CreateAsync();
@@ -70,6 +87,8 @@ public sealed class BlogRevisionTests
             var connection = new SqliteConnection("DataSource=:memory:");
             await connection.OpenAsync();
             var services = new ServiceCollection();
+            services.AddHttpContextAccessor();
+            services.AddScoped<ContentLanguage>();
             services.AddSingleton<IWebHostEnvironment>(_ => new TestWebHostEnvironment());
             services.AddDbContextFactory<SlogsDbContext>(options => options.UseSqlite(connection));
             services.AddScoped<EditorImageStorage>();

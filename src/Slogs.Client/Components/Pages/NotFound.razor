@@ -1,29 +1,31 @@
 @page "/not-found"
 @layout MainLayout
-<PageTitle>로그 내용을 찾지 못했습니다</PageTitle>
-<SeoHead Title="로그 내용을 찾지 못했습니다 | slogs" Description="요청한 slogs 로그 내용을 찾지 못했습니다. 지식 로그 홈, 태그, 슬로거, 로그 시리즈로 다시 이어갑니다." NoIndex="true" />
+@inject NavigationManager Navigation
 
-<div class="rounded-2xl border border-slate-200 bg-white p-6">
-    <p class="mb-3 inline-flex rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">404</p>
-    <h1 class="text-2xl font-bold text-slate-900">요청한 로그 내용을 찾지 못했습니다.</h1>
-    <p class="mt-2 text-sm text-slate-600">공개 로그, 태그, 슬로거, 로그 시리즈 주소가 바뀌었거나 아직 공개되지 않은 로그일 수 있습니다.</p>
+<PageTitle>@Ui["페이지를 찾을 수 없습니다."]</PageTitle>
+<SeoHead Title="@(Ui["페이지를 찾을 수 없습니다."] + " | slogs")"
+         Description="@Ui["주소가 바뀌었거나 공개되지 않은 페이지일 수 있습니다."]" NoIndex="true" />
 
-    <div class="mt-4 flex flex-wrap gap-2">
-        <a class="rounded-full bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800" href="/">지식 로그 홈</a>
-        <a class="rounded-full border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100" href="/post">공개 로그</a>
-        <a class="rounded-full border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100" href="/tag">태그 검색</a>
-        <a class="rounded-full border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100" href="/series">로그 시리즈</a>
-    </div>
-</div>
-
-<section class="mt-4 rounded-2xl border border-slate-200 bg-white p-4">
-    <h2 class="mb-2 text-lg font-bold text-slate-900">다시 찾는 경로</h2>
-    <ul class="space-y-2 text-sm text-slate-700">
-        <li>· 태그은 <a class="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-2" href="/tag/blazor">/tag/blazor</a>처럼 열립니다.</li>
-        <li>· 슬로거 홈은 <a class="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-2" href='@("/@devin")'>&#64;devin</a>처럼 공개 로그 홈으로 이어집니다.</li>
-        <li>· 로그 시리즈는 <a class="font-semibold text-slate-900 underline decoration-slate-300 underline-offset-2" href="/series/UX%20실험실">/series/UX 실험실</a>처럼 문제의식 내용을 묶습니다.</li>
-        <li>· 상단 검색어에 <span class="font-semibold">#</span> 또는 <span class="font-semibold">&#64;</span> 접두사를 넣으면 태그나 슬로거 목록으로 바로 이동합니다.</li>
-    </ul>
+<section class="slogs-start">
+    <header>
+        <span class="text-sm text-slate-500">404</span>
+        <h1>@Ui["페이지를 찾을 수 없습니다."]</h1>
+        <p>@Ui["주소가 바뀌었거나 공개되지 않은 페이지일 수 있습니다."]</p>
+        <nav class="slogs-start-links" aria-label="@Ui["슬로그 탐색"]">
+            @if (SlogsSite.IsForumView(new Uri(Navigation.Uri)))
+            {
+                <a class="forum-button" href="/">@Ui["포럼 홈"]</a>
+                <a href="/start">@Ui["시작 안내"]</a>
+                <a href="@SlogsSite.SpaceLink(new Uri(Navigation.BaseUri), "/")">@Ui["슬로그 홈"]</a>
+            }
+            else
+            {
+                <a class="forum-button" href="/">@Ui["슬로그 홈"]</a>
+                <a href="/post">@Ui["공개 글"]</a>
+                <a href="/tag">@Ui["태그"]</a>
+                <a href="/series">@Ui["시리즈"]</a>
+                <a href="/writer">@Ui["슬로거"]</a>
+            }
+        </nav>
+    </header>
 </section>
-
-

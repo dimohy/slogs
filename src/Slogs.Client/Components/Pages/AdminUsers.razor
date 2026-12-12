@@ -1,22 +1,19 @@
 @page "/admin/users"
+@layout AdminLayout
 @inject SlogsAuthState AuthState
 @inject SlogsApiClient ApiClient
 @inject NavigationManager Navigation
 
-<PageTitle>관리자 | slogs</PageTitle>
-<SeoHead Title="관리자 | slogs" Description="slogs 슬로거, LLM Wiki, 노트 Vault를 함께 관리합니다." NoIndex="true" />
+<PageTitle>@Ui[AdminDestinations.For(ActiveView).Title] | slogs</PageTitle>
+<SeoHead Title="@Ui[AdminDestinations.For(ActiveView).Title]" Description="@Ui[AdminDestinations.For(ActiveView).Description]" NoIndex="true" />
 
 @if (CurrentUser is null)
 {
-    <p class="rounded-lg border border-slate-200 bg-white p-4 text-slate-500">관리자 화면으로 가려면 지식 로그 홈으로 돌아가야 합니다. <a class="font-semibold underline" href="@GetLoginHref()">지식 로그로 돌아가기</a></p>
+    <p class="rounded-lg border border-slate-200 bg-white p-4 text-slate-500">@(Ui["관리자 화면을 열려면 먼저 로그인해 주세요."]) <a class="font-semibold underline" href="@GetLoginHref()">@(Ui["로그인"])</a></p>
 }
 else if (!CurrentUser.IsAdmin)
 {
-    <p class="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800">관리자 권한이 필요합니다.</p>
-}
-else if (usage is null)
-{
-    <p class="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-500">슬로거를 불러오는 중입니다.</p>
+    <p class="rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm font-semibold text-rose-800">@(Ui["관리자 권한이 필요합니다."])</p>
 }
 else
 {
@@ -25,18 +22,20 @@ else
     <section class="space-y-5">
         <div class="flex flex-wrap items-end justify-between gap-3 border-b border-slate-200 pb-4">
             <div>
-                <h1 class="text-2xl font-bold text-slate-900">관리자</h1>
-                <p class="mt-1 text-sm text-slate-500">@GetViewDescription(activeView)</p>
+                <h1 class="text-2xl font-bold text-slate-900">@Ui[AdminDestinations.For(activeView).Title]</h1>
+                <p class="mt-2 text-sm text-slate-500">@Ui[AdminDestinations.For(activeView).Description]</p>
             </div>
         </div>
 
-        <nav class="flex flex-wrap gap-2" aria-label="운영 메뉴">
-            <a class="@GetViewTabClass(UsersView)" href="@GetViewHref(UsersView)">슬로거</a>
-            <a class="@GetViewTabClass(LlmWikiView)" href="@GetViewHref(LlmWikiView)">LLM Wiki</a>
-            <a class="@GetViewTabClass(ObsidianView)" href="@GetViewHref(ObsidianView)">노트 Vault</a>
-        </nav>
-
-        @if (activeView == UsersView)
+        @if (activeView == AdminDestinations.Translations)
+        {
+            <TranslationAdmin />
+        }
+        else if (usage is null)
+        {
+            <p class="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-500">@(Ui["관리 정보를 불러오는 중입니다."])</p>
+        }
+        else if (activeView == UsersView)
         {
             var users = GetVisibleUserManagementUsers();
 
@@ -50,7 +49,7 @@ else
                     <div class="mt-1 text-2xl font-bold text-slate-900">@FormatCount(TotalPostCount)</div>
                 </div>
                 <div class="rounded-lg border border-slate-200 bg-white p-3">
-                    <div class="text-xs font-bold text-slate-500">공개 로그</div>
+                    <div class="text-xs font-bold text-slate-500">@(Ui["공개 글"])</div>
                     <div class="mt-1 text-2xl font-bold text-slate-900">@FormatCount(TotalPublishedPostCount)</div>
                 </div>
                 <div class="rounded-lg border border-slate-200 bg-white p-3">
@@ -90,7 +89,7 @@ else
                 <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
                     <thead class="bg-slate-50 text-xs font-bold text-slate-500">
                         <tr>
-                            <th class="px-3 py-2">슬로거</th>
+                            <th class="px-3 py-2">@(Ui["슬로거"])</th>
                             <th class="px-3 py-2">처음 연결</th>
                             <th class="px-3 py-2">홈 갱신</th>
                             <th class="px-3 py-2 text-right">로그</th>
@@ -122,7 +121,7 @@ else
                                     <td class="whitespace-nowrap px-3 py-3 text-slate-600">@FormatNullableDate(user.ProfileUpdatedAt)</td>
                                     <td class="px-3 py-3 text-right text-slate-700">
                                         <div class="font-bold">@FormatCount(user.PostCount)</div>
-                                        <div class="text-xs text-slate-400">@($"공개 {user.PublishedPostCount:N0} / 게시전 로그 {user.DraftPostCount:N0}")</div>
+                                        <div class="text-xs text-slate-400">@($"공개 {user.PublishedPostCount:N0} / 초안 {user.DraftPostCount:N0}")</div>
                                     </td>
                                     <td class="whitespace-nowrap px-3 py-3">
                                         <a class="text-xs font-bold text-slate-700 underline decoration-slate-300 underline-offset-2 hover:text-slate-950"
@@ -303,13 +302,13 @@ else
                 <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
                     <thead class="bg-slate-50 text-xs font-bold text-slate-500">
                         <tr>
-                            <th class="px-3 py-2">슬로거</th>
+                            <th class="px-3 py-2">@(Ui["슬로거"])</th>
                             <th class="px-3 py-2 text-right">기억</th>
                             <th class="px-3 py-2 text-right">근거</th>
                             <th class="px-3 py-2 text-right">기억 활동</th>
                             <th class="px-3 py-2 text-right">7일 기억 활동</th>
                             <th class="px-3 py-2 text-right">30일 기억 활동</th>
-                            <th class="px-3 py-2 text-right">조회</th>
+                            <th class="px-3 py-2 text-right">@(Ui["조회"])</th>
                             <th class="px-3 py-2 text-right">Agent 연결</th>
                             <th class="px-3 py-2">최근 기억</th>
                             <th class="px-3 py-2">최근 접근</th>
@@ -366,7 +365,7 @@ else
                     <div class="mt-1 text-2xl font-bold text-slate-900">@FormatCount(usage.ObsidianSyncUserCount)</div>
                 </div>
                 <div class="rounded-lg border border-slate-200 bg-white p-3">
-                    <div class="text-xs font-bold text-slate-500">노트 Vault</div>
+                    <div class="text-xs font-bold text-slate-500">@(Ui["노트 Vault"])</div>
                     <div class="mt-1 text-2xl font-bold text-slate-900">@FormatCount(usage.TotalObsidianVaults)</div>
                 </div>
                 <div class="rounded-lg border border-slate-200 bg-white p-3">
@@ -478,8 +477,8 @@ else
                 <table class="min-w-full divide-y divide-slate-200 text-left text-sm">
                     <thead class="bg-slate-50 text-xs font-bold text-slate-500">
                         <tr>
-                            <th class="px-3 py-2">슬로거</th>
-                            <th class="px-3 py-2 text-right">노트 Vault</th>
+                            <th class="px-3 py-2">@(Ui["슬로거"])</th>
+                            <th class="px-3 py-2 text-right">@(Ui["노트 Vault"])</th>
                             <th class="px-3 py-2 text-right">노트 원문</th>
                             <th class="px-3 py-2 text-right">이어진 노트</th>
                             <th class="px-3 py-2 text-right">지운 노트 흔적</th>
@@ -533,9 +532,8 @@ else
 }
 
 @code {
-    private const string UsersView = "users";
-    private const string LlmWikiView = "llm-wiki";
-    private const string ObsidianView = "obsidian";
+    private const string UsersView = AdminDestinations.Users;
+    private const string LlmWikiView = AdminDestinations.LlmWiki;
 
     private AuthUser? CurrentUser => AuthState.CurrentUser;
     private AdminUserUsageResponse? usage;
@@ -561,7 +559,7 @@ else
     [SupplyParameterFromQuery(Name = "view")]
     public string? View { get; set; }
 
-    private string ActiveView => NormalizeView(View);
+    private string ActiveView => AdminDestinations.NormalizeUsersView(View);
 
     private int TotalPostCount => usage?.Users.Sum(user => user.PostCount) ?? 0;
 
@@ -569,7 +567,7 @@ else
 
     private int RenameCandidateCount => usage?.Users.Count(user => CanRenameUser(user.UserName)) ?? 0;
 
-    protected override async Task OnInitializedAsync()
+    protected override async Task OnParametersSetAsync()
     {
         await AuthState.EnsureInitializedAsync();
         if (CurrentUser is null)
@@ -578,7 +576,7 @@ else
             return;
         }
 
-        if (!CurrentUser.IsAdmin)
+        if (!CurrentUser.IsAdmin || ActiveView == AdminDestinations.Translations || usage is not null)
         {
             return;
         }
@@ -823,33 +821,6 @@ else
     private static bool IsReservedUserName(string userName)
         => userName.Equals(AuthUser.AdminUserName, StringComparison.OrdinalIgnoreCase)
             || userName.Equals(AuthUser.AdminAuthorityUserName, StringComparison.OrdinalIgnoreCase);
-
-    private static string NormalizeView(string? view)
-        => view?.Trim().ToLowerInvariant() switch
-        {
-            LlmWikiView => LlmWikiView,
-            ObsidianView => ObsidianView,
-            _ => UsersView
-        };
-
-    private static string GetViewDescription(string view)
-        => view switch
-        {
-            LlmWikiView => "비공개 기억, 조회, Agent 연결 품질를 함께 확인합니다.",
-            ObsidianView => "로컬 노트 Vault, 노트 원문, 연결 기록을 함께 관리합니다.",
-            _ => "슬로거 홈, 공개 로그, 게시전 로그를 함께 관리합니다."
-        };
-
-    private string GetViewTabClass(string view)
-    {
-        const string baseClass = "rounded-lg border px-3 py-2 text-sm font-bold transition";
-        return ActiveView == view
-            ? $"{baseClass} border-slate-900 bg-slate-900 text-white"
-            : $"{baseClass} border-slate-200 bg-white text-slate-700 hover:border-slate-400 hover:text-slate-950";
-    }
-
-    private static string GetViewHref(string view)
-        => $"/admin/users?view={Uri.EscapeDataString(view)}";
 
     private static string GetUserPublicHref(string userName)
         => $"/@{Uri.EscapeDataString(userName)}";

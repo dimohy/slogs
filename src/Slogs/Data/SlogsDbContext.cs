@@ -30,6 +30,8 @@ public sealed class SlogsDbContext(DbContextOptions<SlogsDbContext> options) : D
 
     public DbSet<ObsidianVaultFileVersionRecord> ObsidianVaultFileVersions => Set<ObsidianVaultFileVersionRecord>();
 
+    public DbSet<LlmWikiAttachmentRecord> LlmWikiAttachments => Set<LlmWikiAttachmentRecord>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<PostRecord>(entity =>
@@ -47,6 +49,7 @@ public sealed class SlogsDbContext(DbContextOptions<SlogsDbContext> options) : D
             entity.Property(x => x.SeriesJson).HasColumnType("jsonb");
             entity.Property(x => x.LikedByJson).HasColumnType("jsonb");
             entity.Property(x => x.BookmarkedByJson).HasColumnType("jsonb");
+            entity.HasMany(x => x.Translations).WithOne().HasForeignKey(x => x.TranslationOfId).OnDelete(DeleteBehavior.Restrict);
             entity.HasMany(x => x.Comments)
                 .WithOne(x => x.Post)
                 .HasForeignKey(x => x.PostId)
@@ -119,6 +122,21 @@ public sealed class SlogsDbContext(DbContextOptions<SlogsDbContext> options) : D
                 .WithMany()
                 .HasForeignKey(x => x.UserName)
                 .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<LlmWikiAttachmentRecord>(entity =>
+        {
+            entity.HasKey(x => x.Id);
+            entity.HasIndex(x => x.EntryId);
+            entity.Property(x => x.FileName).HasMaxLength(200);
+            entity.Property(x => x.ContentType).HasMaxLength(120);
+            entity.Property(x => x.Sha256).HasMaxLength(64);
+            entity.Property(x => x.UsageInstructions).HasMaxLength(2000);
+            entity.Property(x => x.Purpose).HasMaxLength(2000);
+            entity.Property(x => x.Preserve).HasMaxLength(2000);
+            entity.Property(x => x.Replace).HasMaxLength(2000);
+            entity.Property(x => x.InspectionEvidence).HasMaxLength(2000);
+            entity.HasOne<LlmWikiEntryRecord>().WithMany().HasForeignKey(x => x.EntryId).OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<LlmWikiEntryRecord>(entity =>
@@ -261,6 +279,14 @@ public sealed class PostRecord
 {
     public Guid Id { get; set; } = Guid.NewGuid();
 
+    public Guid? TranslationOfId { get; set; }
+
+    public string? Language { get; set; }
+
+    public string? PreviousSlug { get; set; }
+
+    public List<PostRecord> Translations { get; set; } = [];
+
     public string Title { get; set; } = string.Empty;
 
     public string Slug { get; set; } = string.Empty;
@@ -325,6 +351,7 @@ public sealed class PostRevisionRecord
 
 public sealed class CommentRecord
 {
+    public string? EditionsJson { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
 
     public Guid PostId { get; set; }
@@ -346,6 +373,7 @@ public sealed class CommentRecord
 
 public sealed class UserRecord
 {
+    public string? EditionsJson { get; set; }
     public string UserName { get; set; } = string.Empty;
 
     public string DisplayName { get; set; } = string.Empty;
@@ -389,6 +417,7 @@ public sealed class ExternalLoginRecord
 
 public sealed class LlmWikiEntryRecord
 {
+    public string? EditionsJson { get; set; }
     public Guid Id { get; set; } = Guid.NewGuid();
 
     public string OwnerUserName { get; set; } = string.Empty;

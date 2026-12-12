@@ -77,7 +77,7 @@ public sealed class AuthService(
             throw new InvalidOperationException("required");
         }
 
-        if (normalized.Equals(AuthUser.AdminUserName, StringComparison.OrdinalIgnoreCase))
+        if (IsReservedUserName(normalized))
         {
             throw new InvalidOperationException("reservedUserName");
         }
@@ -101,7 +101,7 @@ public sealed class AuthService(
             Password = password,
             ProfileImageUrl = normalizedProfileImageUrl,
             Bio = string.IsNullOrWhiteSpace(normalizedBio)
-                ? "slogs에서 새 지식 로그를 준비 중인 슬로거입니다."
+                ? AuthUser.DefaultBio
                 : normalizedBio,
             RegisteredAt = now,
             ProfileUpdatedAt = hasInitialProfile ? now : null
@@ -390,7 +390,10 @@ public sealed class AuthService(
         }
 
         var record = await db.Users.AsNoTracking().FirstOrDefaultAsync(x => x.UserName == user);
-        return record is null ? null : ToModel(record);
+        if (record is null) return null;
+        var profile = ToModel(record);
+        profile.TranslatedBio = ContentLanguage.Translation(record.EditionsJson, new ContentLanguage(httpContextAccessor).Current);
+        return profile;
     }
 
     public async Task<IReadOnlyList<AuthUser>> GetUsersAsync(IEnumerable<string> userNames)
@@ -767,6 +770,8 @@ public sealed class AuthService(
 
     private static async Task RenameUserReferencesAsync(SlogsDbContext db, string oldUserName, string newUserName)
     {
+        await db.Database.ExecuteSqlAsync(
+            $@"UPDATE ""LlmWikiCorrectionTurns"" SET ""Owner"" = {newUserName} WHERE ""Owner"" = {oldUserName};");
         await db.Database.ExecuteSqlAsync(
             $@"UPDATE ""ExternalLogins"" SET ""UserName"" = {newUserName} WHERE ""UserName"" = {oldUserName};");
         await db.Database.ExecuteSqlAsync(

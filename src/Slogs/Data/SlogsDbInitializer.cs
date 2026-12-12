@@ -17,6 +17,8 @@ public static class SlogsDbInitializer
         using var scope = services.CreateScope();
         var dbFactory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<SlogsDbContext>>();
         await using var db = await dbFactory.CreateDbContextAsync();
+        // The startup context rebuilds derived graph tables before serving requests.
+        db.Database.SetCommandTimeout(TimeSpan.FromSeconds(90));
 
         await db.Database.EnsureCreatedAsync();
         await EnsureSchemaAsync(db);
@@ -32,7 +34,19 @@ public static class SlogsDbInitializer
 
     private static async Task EnsureSchemaAsync(SlogsDbContext db)
     {
+        await db.Database.ExecuteSqlRawAsync("""
+            ALTER TABLE "Posts" ADD COLUMN IF NOT EXISTS "TranslationOfId" uuid NULL REFERENCES "Posts" ("Id");
+            ALTER TABLE "Posts" ADD COLUMN IF NOT EXISTS "Language" text NULL;
+            ALTER TABLE "Posts" ADD COLUMN IF NOT EXISTS "PreviousSlug" text NULL;
+            ALTER TABLE "Comments" ADD COLUMN IF NOT EXISTS "EditionsJson" text NULL;
+            ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "EditionsJson" text NULL;
+            CREATE UNIQUE INDEX IF NOT EXISTS "UX_Posts_Translation_Language" ON "Posts" ("TranslationOfId", "Language") WHERE "TranslationOfId" IS NOT NULL;
+            CREATE UNIQUE INDEX IF NOT EXISTS "UX_Posts_PreviousSlug" ON "Posts" ("PreviousSlug") WHERE "PreviousSlug" IS NOT NULL;
+            """);
         await db.Database.ExecuteSqlRawAsync("CREATE EXTENSION IF NOT EXISTS vector;");
+        await db.Database.ExecuteSqlRawAsync(LlmWikiCorrectionTurns.CreateTable);
+        await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "LlmWikiCorrectionTurns" ADD COLUMN IF NOT EXISTS "TargetEntryId" uuid NULL""");
+        await db.Database.ExecuteSqlRawAsync("""ALTER TABLE "LlmWikiCorrectionTurns" ADD COLUMN IF NOT EXISTS "PendingDecision" text NULL""");
         await db.Database.ExecuteSqlRawAsync(
             """
             CREATE TABLE IF NOT EXISTS "SlogsMcpPolicyPrompt" (
@@ -83,6 +97,10 @@ public static class SlogsDbInitializer
             );
             CREATE INDEX IF NOT EXISTS "IX_SkillRegistryVersions_Latest"
             ON "SkillRegistryVersions" ("Slug", "VersionMajor" DESC, "VersionMinor" DESC, "VersionPatch" DESC);
+
+            CREATE TABLE IF NOT EXISTS "SkillCatalogExclusions" (
+                "Slug" character varying(64) PRIMARY KEY
+            );
 
             CREATE TABLE IF NOT EXISTS "SkillRegistrySelections" (
                 "Id" uuid PRIMARY KEY,
@@ -291,6 +309,7 @@ public static class SlogsDbInitializer
                 "PublishedAt" timestamp with time zone NULL,
                 CONSTRAINT "PK_LlmWikiEntries" PRIMARY KEY ("Id")
             );
+            ALTER TABLE "LlmWikiEntries" ADD COLUMN IF NOT EXISTS "EditionsJson" text NULL;
             """);
         await db.Database.ExecuteSqlRawAsync(
             """
@@ -435,6 +454,23 @@ public static class SlogsDbInitializer
             """);
         await db.Database.ExecuteSqlRawAsync(
             """
+            CREATE TABLE IF NOT EXISTS "LlmWikiAttachments" (
+                "Id" uuid PRIMARY KEY,
+                "EntryId" uuid NOT NULL REFERENCES "LlmWikiEntries" ("Id") ON DELETE CASCADE,
+                "FileName" character varying(200) NOT NULL,
+                "ContentType" character varying(120) NOT NULL,
+                "SizeBytes" integer NOT NULL,
+                "Sha256" character varying(64) NOT NULL,
+                "UsageInstructions" character varying(2000) NOT NULL,
+                "Purpose" character varying(2000) NOT NULL,
+                "Preserve" character varying(2000) NOT NULL,
+                "Replace" character varying(2000) NOT NULL,
+                "InspectionEvidence" character varying(2000) NOT NULL,
+                "CreatedAt" timestamp with time zone NOT NULL,
+                "Content" bytea NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS "IX_LlmWikiAttachments_EntryId"
+                ON "LlmWikiAttachments" ("EntryId");
             CREATE TABLE IF NOT EXISTS "LlmWikiEntrySources" (
                 "Id" uuid NOT NULL,
                 "EntryId" uuid NOT NULL,
@@ -473,6 +509,7 @@ public static class SlogsDbInitializer
                 CONSTRAINT "PK_LlmWikiMcpAudits" PRIMARY KEY ("Id")
             );
             """);
+        await db.Database.ExecuteSqlRawAsync(LlmWikiService.MemoryActivitySchema);
         await db.Database.ExecuteSqlRawAsync(
             """
             ALTER TABLE "LlmWikiEntries"
@@ -952,10 +989,12 @@ public static class SlogsDbInitializer
                 "ActivatedAt" timestamp with time zone NULL,
                 CONSTRAINT "PK_LlmWikiKnowledgeCollections" PRIMARY KEY ("CollectionId", "Version", "OwnerUserName"),
                 CONSTRAINT "CK_LlmWikiKnowledgeCollections_OwnerKind" CHECK ("OwnerKind" IN ('user', 'organization', 'system')),
-                CONSTRAINT "CK_LlmWikiKnowledgeCollections_Visibility" CHECK ("Visibility" IN ('private', 'organization', 'public_shared')),
+                CONSTRAINT "CK_LlmWikiKnowledgeCollections_Visibility" CHECK ("Visibility" IN ('private', 'organization', 'public_shared', 'public_quotation')),
                 CONSTRAINT "CK_LlmWikiKnowledgeCollections_OrganizationScope" CHECK ("Visibility" <> 'organization' OR "ScopeKey" IS NOT NULL),
                 CONSTRAINT "CK_LlmWikiKnowledgeCollections_Status" CHECK ("Status" IN ('staging', 'active', 'retired')),
-                CONSTRAINT "CK_LlmWikiKnowledgeCollections_PublicLicense" CHECK ("Visibility" <> 'public_shared' OR "RedistributionAllowed" = TRUE)
+                CONSTRAINT "CK_LlmWikiKnowledgeCollections_PublicLicense" CHECK (
+                    ("Visibility" <> 'public_shared' OR "RedistributionAllowed" = TRUE)
+                    AND ("Visibility" <> 'public_quotation' OR ("Domain" = 'bible' AND "RedistributionAllowed" = FALSE)))
             );
 
             ALTER TABLE "LlmWikiKnowledgeCollections"
@@ -972,6 +1011,19 @@ public static class SlogsDbInitializer
                     CHECK ("OwnerKind" IN ('user', 'organization', 'system'));
                 END IF;
             END $$;
+            ALTER TABLE "LlmWikiKnowledgeCollections"
+                DROP CONSTRAINT IF EXISTS "CK_LlmWikiKnowledgeCollections_Visibility",
+                DROP CONSTRAINT IF EXISTS "CK_LlmWikiKnowledgeCollections_PublicLicense";
+            ALTER TABLE "LlmWikiKnowledgeCollections"
+                ADD CONSTRAINT "CK_LlmWikiKnowledgeCollections_Visibility"
+                    CHECK ("Visibility" IN ('private', 'organization', 'public_shared', 'public_quotation')),
+                ADD CONSTRAINT "CK_LlmWikiKnowledgeCollections_PublicLicense"
+                    CHECK (("Visibility" <> 'public_shared' OR "RedistributionAllowed" = TRUE)
+                        AND ("Visibility" <> 'public_quotation' OR ("Domain" = 'bible' AND "RedistributionAllowed" = FALSE)));
+            UPDATE "LlmWikiKnowledgeCollections"
+            SET "Visibility"='public_quotation', "UpdatedAt"=NOW()
+            WHERE "Domain"='bible' AND "License"='copyrighted-restricted'
+              AND "RedistributionAllowed"=FALSE AND "Visibility"='private';
 
             CREATE TABLE IF NOT EXISTS "LlmWikiKnowledgeDocuments" (
                 "CollectionId" character varying(120) NOT NULL,

@@ -1,11 +1,12 @@
 using System.ComponentModel;
 using System.Text;
+using System.Text.RegularExpressions;
 using ModelContextProtocol.Server;
 
 namespace Slogs.Data;
 
 [McpServerToolType]
-public sealed class KnowledgeCorpusMcpTools(
+public sealed partial class KnowledgeCorpusMcpTools(
     IHttpContextAccessor httpContextAccessor,
     KnowledgeCorpusService corpusService,
     KnowledgeChunkingService chunkingService,
@@ -45,7 +46,14 @@ public sealed class KnowledgeCorpusMcpTools(
     {
         var user = RequireUser();
         var actor = await principalResolver.ResolveAsync(user);
-        var results = await corpusService.RecallAsync(actor, query, limit, maxGraphHops);
+        if (IsFullTranslationRequest(query))
+        {
+            return "요청한 번역본 전문은 제공할 수 없습니다. 필요한 장의 본문을 요청하세요.";
+        }
+
+        var results = KnowledgeCorpusService.TryExtractExplicitBibleChapter(query, out _)
+            ? await corpusService.RecallBibleChapterAsync(actor, query)
+            : await corpusService.RecallAsync(actor, query, limit, maxGraphHops);
         return FormatRecall(results);
     }
 
@@ -102,6 +110,17 @@ public sealed class KnowledgeCorpusMcpTools(
         builder.AppendLine();
         foreach (var result in results)
         {
+            if (IsRestrictedBibleTranslation(result))
+            {
+                builder.AppendLine($"## {result.DocumentTitle} — {result.StartLocator}..{result.EndLocator}");
+                builder.AppendLine();
+                builder.AppendLine(result.Text);
+                builder.AppendLine();
+                builder.AppendLine("---");
+                builder.AppendLine();
+                continue;
+            }
+
             builder.AppendLine($"## {result.DocumentTitle} — {result.StartLocator}..{result.EndLocator} ({result.RelevancePercent}%)");
             builder.AppendLine();
             builder.AppendLine(result.Text);
@@ -134,6 +153,19 @@ public sealed class KnowledgeCorpusMcpTools(
 
         return builder.ToString().TrimEnd();
     }
+
+    internal static bool IsFullTranslationRequestForTesting(string query)
+        => IsFullTranslationRequest(query);
+
+    private static bool IsRestrictedBibleTranslation(KnowledgeChunkRecall result)
+        => result.Domain.Equals("bible", StringComparison.OrdinalIgnoreCase)
+           && result.License.Equals("copyrighted-restricted", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsFullTranslationRequest(string query)
+        => FullTranslationRequestPattern().IsMatch(query);
+
+    [GeneratedRegex(@"(?:개역개정|현대어성경|성경)\s*(?:전문|전체|전권)|(?:전문|전체|전권)\s*(?:개역개정|현대어성경|성경)", RegexOptions.CultureInvariant)]
+    private static partial Regex FullTranslationRequestPattern();
 
     private AuthUser RequireUser()
         => SlogsAuthentication.TryCreateUser(httpContextAccessor.HttpContext?.User)

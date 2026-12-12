@@ -3,37 +3,20 @@
 @inject SlogsAuthState AuthState
 @inject NavigationManager NavigationManager
 
-<PageTitle>태그 - #@Tag</PageTitle>
-<SeoHead Title="@($"#{Tag} 태그 | slogs")"
-         Description="@($"slogs에서 #{Tag} 태그로 이어진 공개 로그 {totalCount}개를 검색합니다.")"
+<PageTitle>@Ui.Format("#{0} 태그", Tag)</PageTitle>
+<SeoHead Title="@(Ui.Format("#{0} 태그", Tag) + " | slogs")"
+         Description="@($"slogs에서 #{Tag} 태그가 달린 공개 글 {totalCount}개를 검색합니다.")"
          CanonicalPath="@GetTagPath()"
          NoIndex="@(totalCount == 0)"
          JsonLd="@GetJsonLd()" />
 
-<h1 class="text-2xl font-bold text-slate-900">#@Tag 태그</h1>
-
-<section class="slogs-home-flowline mb-3 mt-3" aria-label="태그 상세 목록 정보">
-    <div class="min-w-0">
-        <p class="text-xs font-bold text-slate-500">현재 태그</p>
-        <h2 class="text-lg font-bold text-slate-950">#@Tag 태그 검색 목록</h2>
-        <p class="mt-1 text-sm text-slate-600">@GetFlowStatusDescription()</p>
-    </div>
-    <div class="slogs-home-flowline__signals" aria-label="태그 상세 목록 정보">
-        <span>@FormatPublicLogNodeCount(totalCount)</span>
-        <span>@GetFlowScopeLabel()</span>
-    </div>
-</section>
-
-<div class="mb-3 mt-1 flex flex-wrap gap-2">
-    <a class="@GetSortChipClass(null)" href="@GetSortQuery(null)">새 로그</a>
-    <a class="@GetSortChipClass("popular")" href="@GetSortQuery("popular")">반응순</a>
-    <a class="@GetSortChipClass("updated")" href="@GetSortQuery("updated")">갱신 목록</a>
-</div>
+<CollectionHeader Title="@(Ui.Format("#{0} 태그", Tag))" CountText="@(Ui.Format("글 {0:N0}개", totalCount))"
+                  Path="@GetTagPath()" Sort="@normalizedSort" />
 
 <section class="slogs-post-list-grid mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
     @if (!posts.Any())
     {
-        <p class="slogs-post-list-empty rounded-2xl border border-slate-200 bg-white p-4 text-slate-500">아직 이 태그로 이어진 로그 내용이 없습니다.</p>
+        <p class="slogs-post-list-empty rounded-2xl border border-slate-200 bg-white p-4 text-slate-500">@(Ui["아직 이 태그가 달린 글이 없습니다."])</p>
     }
     else
     {
@@ -59,8 +42,8 @@
                         HasMore="@HasMorePosts"
                         IsLoading="@isLoadingMorePosts"
                         OnLoadMore="LoadMorePostsAsync"
-                        ShowDoneText="@(allPosts.Count > PageSize)"
-                        DoneText="모든 태그를 불러왔습니다." />
+                        ShowDoneText="@(totalCount > PageSize)"
+                        DoneText="@(Ui["글을 모두 불러왔습니다."])" />
 
 @code {
     private const int PageSize = 6;
@@ -76,8 +59,7 @@
     private HashSet<string> pendingBookmarkSlugs = [];
     private string? normalizedSort;
     private bool isLoadingMorePosts;
-    private string currentStateKey = string.Empty;
-    private bool HasMorePosts => posts.Count < allPosts.Count;
+    private bool HasMorePosts => posts.Count < totalCount;
 
     [PersistentState]
     public ListPageState<BlogPost>? PrerenderedState { get; set; }
@@ -85,7 +67,7 @@
     protected override async Task OnParametersSetAsync()
     {
         normalizedSort = ListQueryUrlBuilder.NormalizeSortValue(Sort, "latest", "popular", "updated");
-        currentStateKey = PageStateKeyBuilder.FromNavigation(NavigationManager);
+        var currentStateKey = PageStateKeyBuilder.FromNavigation(NavigationManager);
         var restoredPrerenderedState = TryRestorePrerenderedState(currentStateKey);
 
         await AuthState.EnsureInitializedAsync();
@@ -96,7 +78,10 @@
         }
 
         await LoadPostsAsync();
-        CapturePrerenderedState(currentStateKey);
+        if (!RendererInfo.IsInteractive)
+        {
+            CapturePrerenderedState(currentStateKey);
+        }
     }
 
     private IReadOnlyList<BlogPost> SortPosts(IEnumerable<BlogPost> source)
@@ -108,41 +93,6 @@
             _ => source.OrderByDescending(x => x.PublishedAt).ToList()
         };
     }
-
-    private string GetSortQuery(string? sort)
-    {
-        var normalizedSortValue = ListQueryUrlBuilder.NormalizeSortValue(sort, "latest", "popular", "updated") ?? normalizedSort;
-        return ListQueryUrlBuilder.Build(GetTagPath(), normalizedSortValue, query: null, page: 1, totalPages: totalPages);
-    }
-
-    private string GetSortChipClass(string? sort)
-    {
-        var target = (sort ?? string.Empty).Trim().ToLowerInvariant();
-        var current = string.IsNullOrWhiteSpace(normalizedSort) ? "latest" : normalizedSort!;
-        var isActive = (target == "latest" ? string.IsNullOrWhiteSpace(current) || current == "latest" : current == target);
-
-        return isActive
-            ? "rounded-full bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white"
-            : "rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100";
-    }
-
-    private string GetFlowStatusDescription()
-        => totalCount == 0
-            ? $"아직 #{Tag} 태그로 이어진 공개 로그가 없습니다."
-            : $"{totalCount:N0}개 공개 로그가 이 태그로 이어집니다.";
-
-    private string GetFlowScopeLabel()
-    {
-        return normalizedSort switch
-        {
-            "popular" => "반응 목록",
-            "updated" => "갱신 목록",
-            _ => "새 로그 목록"
-        };
-    }
-
-    private static string FormatPublicLogNodeCount(int count)
-        => $"{count:N0}개 공개 로그";
 
     private static string FormatDate(DateTime dateTime) => dateTime.ToLocalTime().ToString("yyyy.MM.dd");
 
@@ -159,14 +109,14 @@
                 NavigationManager.BaseUri,
                 GetTagPath(),
                 $"#{Tag} 태그",
-                $"slogs에서 #{Tag} 태그로 이어진 공개 로그를 검색합니다.",
+                $"slogs에서 #{Tag} 태그가 달린 공개 글을 검색합니다.",
                 allPosts);
 
-    private static string GetPostUrl(BlogPost post)
-        => PostNavigationUrlBuilder.BuildPostUrl(post, PostNavigationUrlBuilder.GlobalMenuContext);
+    private string GetPostUrl(BlogPost post)
+        => PostNavigationUrlBuilder.BuildPostUrl(post, PostNavigationUrlBuilder.PublicListMenuContext(AuthState.CurrentUser));
 
-    private static string GetPostCommentsUrl(BlogPost post)
-        => PostNavigationUrlBuilder.BuildCommentsUrl(post, PostNavigationUrlBuilder.GlobalMenuContext);
+    private string GetPostCommentsUrl(BlogPost post)
+        => PostNavigationUrlBuilder.BuildCommentsUrl(post, PostNavigationUrlBuilder.PublicListMenuContext(AuthState.CurrentUser));
 
     private bool IsLikeActionDisabled(string slug) => IsPostBusy(slug, pendingLikeSlugs) || IsPostBusy(slug, pendingBookmarkSlugs);
 
@@ -188,7 +138,6 @@
         {
             await ApiClient.ToggleLikeAsync(slug, AuthState.CurrentUser.UserName);
             await LoadPostsAsync(Math.Max(posts.Count, PageSize));
-            CapturePrerenderedState(currentStateKey);
         }
         finally
         {
@@ -214,7 +163,6 @@
         {
             await ApiClient.ToggleBookmarkAsync(slug, AuthState.CurrentUser.UserName);
             await LoadPostsAsync(Math.Max(posts.Count, PageSize));
-            CapturePrerenderedState(currentStateKey);
         }
         finally
         {
@@ -243,25 +191,28 @@
         isLoadingMorePosts = false;
     }
 
-    private Task LoadMorePostsAsync()
+    private async Task LoadMorePostsAsync()
     {
         if (isLoadingMorePosts || !HasMorePosts)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         isLoadingMorePosts = true;
         try
         {
-            posts = allPosts.Take(Math.Min(allPosts.Count, posts.Count + PageSize)).ToList();
-            CapturePrerenderedState(currentStateKey);
+            var nextCount = posts.Count + PageSize;
+            if (allPosts.Count < totalCount)
+            {
+                await LoadPostsAsync(nextCount);
+                return;
+            }
+            posts = allPosts.Take(nextCount).ToList();
         }
         finally
         {
             isLoadingMorePosts = false;
         }
-
-        return Task.CompletedTask;
     }
 
     private string GetTagPath()
@@ -277,25 +228,25 @@
         }
 
         posts = PrerenderedState.Items;
-        allPosts = PrerenderedState.AllItems;
+        allPosts = posts;
         totalCount = PrerenderedState.TotalCount;
         totalPages = PrerenderedState.TotalPages;
         normalizedSort = PrerenderedState.NormalizedSort;
         isLoadingMorePosts = false;
+        PrerenderedState = null;
         return true;
     }
 
     private void CapturePrerenderedState(string stateKey)
     {
-        PrerenderedState = new ListPageState<BlogPost>
+        PrerenderedState = PageSnapshot.ForPrerender(new ListPageState<BlogPost>
         {
             StateKey = stateKey,
-            Items = posts.ToList(),
-            AllItems = allPosts.ToList(),
+            Items = posts.Select(PostListSnapshot.Create).ToList(),
             TotalCount = totalCount,
             TotalPages = totalPages,
             NormalizedSort = normalizedSort
-        };
+        }, SlogsJsonSerializerContext.Default.ListPageStateBlogPost);
     }
 }
 

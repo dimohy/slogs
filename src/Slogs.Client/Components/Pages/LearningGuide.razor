@@ -1,0 +1,100 @@
+@attribute [Route(SlogsLearningGuide.CodexMemoryPath)]
+@attribute [Route(SlogsLearningGuide.ObsidianNotePath)]
+@attribute [Route(SlogsLearningGuide.AgentsMdPath)]
+@inject NavigationManager Navigation
+
+<PageTitle>@Text[Guide.Title] | slogs</PageTitle>
+<SeoHead Title="@Text[Guide.Title]" Description="@Text[Guide.Description]"
+         CanonicalPath="@CanonicalPath" Alternates="@Alternates" PageLanguage="@Text.Language" />
+
+<article class="slogs-start" lang="@Text.Language" aria-labelledby="learning-guide-title">
+    <header>
+        <a class="font-semibold underline" href="@ForumLink("/start")">@Text["LLM Wiki와 옵시디언으로 시작하기"]</a>
+        <h1 id="learning-guide-title">@Text[Guide.Title]</h1>
+        <p>@Text[Guide.Description]</p>
+    </header>
+
+    @switch (Guide.Path)
+    {
+        case SlogsLearningGuide.CodexMemoryPath:
+            <section aria-labelledby="remember-rule">
+                <h2 id="remember-rule">@Text["첫 대화에서 기준 남기기"]</h2>
+                <p>@Text["Codex에 Slogs LLM Wiki 플러그인을 연결합니다. 시험용 저장소에 아래 두 파일을 만드세요. README.md의 코드는 문서에 적는 호출 예제입니다."]</p>
+                <a href="@ForumLink("/llm-wiki/plugins")">@Text["AI 도구별 설치 방법 보기"]</a>
+                <h3>customers.py</h3>
+                <pre class="overflow-x-auto"><code>@("def get_customer():\n    return \"demo\"")</code></pre>
+                <h3>README.md</h3>
+                <pre class="overflow-x-auto"><code>@("from customers import get_customer\nprint(get_customer())")</code></pre>
+                <blockquote>@Text["시험용 프로젝트에서 공개 API 이름을 바꿀 때는 문서의 호출 예제도 확인해 줘. 이 기준을 이 프로젝트에만 쓰도록 내 Slogs LLM Wiki에 비공개로 남겨 줘. 저장한 기억을 다시 읽어 확인해 줘."]</blockquote>
+            </section>
+            <section aria-labelledby="reuse-rule">
+                <h2 id="reuse-rule">@Text["새 대화에서 기준 적용하기"]</h2>
+                <p>@Text["같은 저장소에서 새 Codex 대화를 엽니다. 앞서 남긴 기준은 다시 붙여 넣지 않고, 다음 작업만 요청하세요."]</p>
+                <blockquote>@Text["Slogs LLM Wiki에서 이 프로젝트에 적용할 기준을 확인하고, 공개 API get_customer를 find_customer로 바꿔 줘. 변경한 파일을 알려 줘."]</blockquote>
+                <p>@Text["가져온 기준과 바뀐 파일을 함께 확인합니다. 문서의 호출 예제에도 find_customer가 들어 있으면 실습을 마친 것입니다. 답변에 기준만 언급했다면 실제 파일도 비교해 보세요."]</p>
+                <p>@Text["기준을 찾지 못하면 플러그인 연결 상태와 같은 계정인지 확인하세요. 내 기억 검색에서 기준을 읽고 이 프로젝트가 적용 범위에 들어 있는지도 살펴보세요."]</p>
+                <a href="@PostLanguages.Link(SlogsSite.SpaceLink(Origin, "/@dimohy/slogs-llm-wiki-getting-started-20261126"), Text.Language)">@Text["실제 LLM Wiki 사용 기록 읽기"]</a>
+            </section>
+            break;
+        case SlogsLearningGuide.ObsidianNotePath:
+            <section aria-labelledby="connect-obsidian">
+                <h2 id="connect-obsidian">@Text["시험용 보관함 연결하기"]</h2>
+                <ol>
+                    <li>@Text["빈 옵시디언 보관함에서 커뮤니티 플러그인 Slogs Sync를 설치하고 켭니다."]</li>
+                    <li>@Text["Slogs에서 노트 Vault 연결 키를 만들어 Slogs Sync 설정의 Bearer token에 입력합니다."]</li>
+                    <li>@Text["Auto push on change를 끄고 Map note clues to Slogs sharing을 켭니다."]</li>
+                </ol>
+                <div class="slogs-start-links">
+                    <a href="https://community.obsidian.md/plugins/slogs-sync">@Text["Slogs Sync 설치"]</a>
+                    <a href="@SlogsSite.SpaceLink(Origin, "/me/settings?section=obsidian#obsidian-sync-connection")">@Text["노트 Vault 연결 설정"]</a>
+                </div>
+            </section>
+            <section aria-labelledby="push-obsidian">
+                <h2 id="push-obsidian">@Text["샘플을 보내고 초안 확인하기"]</h2>
+                <p>@Text["샘플에는 슬로그 초안으로 연결하는 slogs.post 설정이 들어 있습니다. 파일을 시험용 보관함에 넣어 열고, 명령 팔레트에서 Push current note clue to Slogs를 실행하세요."]</p>
+                <p>@Text["슬로그의 내 글에서 샘플 제목을 찾습니다. 초안으로 표시되고 작성자만 열 수 있으면 실습을 마친 것입니다. 내용을 확인한 뒤 게시 여부를 직접 정할 수 있습니다."]</p>
+                <p>@Text["글 연결을 켜기 전에 샘플을 보냈다면 본문에 짧은 메모를 한 줄 더 적고 다시 보내세요."]</p>
+                <div class="slogs-start-links">
+                    <a class="forum-button" href="@($"/samples/first-note/{Text.Language}.md")" download="slogs-first-note.md">@Text["샘플 노트 받기"]</a>
+                    <a href="@SlogsSite.SpaceLink(Origin, "/me")">@Text["내 글"]</a>
+                </div>
+            </section>
+            break;
+        case SlogsLearningGuide.AgentsMdPath:
+            <section aria-labelledby="repository-rules">
+                <h2 id="repository-rules">@Text["저장소에서 지킬 규칙은 AGENTS.md에"]</h2>
+                <p>@Text["빌드·테스트 명령과 수정할 파일의 범위처럼 같은 저장소에서 함께 지킬 규칙을 적습니다. 저장소 루트에는 공통 규칙을 두고, 하위 폴더에만 필요한 규칙은 그 폴더에 둡니다."]</p>
+                <p>@Text["예를 들어 테스트가 있는 .NET 저장소라면 루트의 AGENTS.md에 아래처럼 적고 팀과 함께 검토할 수 있습니다."]</p>
+                <blockquote>@Text["이 저장소에서는 코드 변경 후 dotnet test로 회귀를 확인한다."]</blockquote>
+                <a href="https://developers.openai.com/codex/guides/agents-md">@Text["Codex의 AGENTS.md 설명 보기"]</a>
+            </section>
+            <section aria-labelledby="work-decisions">
+                <h2 id="work-decisions">@Text["다른 작업에서도 참고할 판단은 LLM Wiki에"]</h2>
+                <p>@Text["일을 하며 얻은 판단 기준을 언제, 어디서 쓸지와 함께 남깁니다. 연결된 AI에게 현재 작업에 맞는 기억을 찾고 본문을 읽은 뒤 적용해 달라고 요청할 수 있습니다."]</p>
+                <blockquote>@Text["공개 API 이름을 바꿀 때는 호출 예제를 확인한다. 문서가 없는 실험 코드에는 적용하지 않는다."]</blockquote>
+                <p>@Text["두 문장을 위 위치에 각각 둔 뒤 새 Codex 대화에서 API 이름을 바꿔 보세요. 결과에서 테스트 실행과 호출 예제 변경을 각각 확인합니다. 두 기준이 충돌하면 현재 지시와 저장소 규칙을 확인하고 기억의 적용 범위를 다시 살펴보세요."]</p>
+            </section>
+            break;
+    }
+
+    <section aria-labelledby="other-guides">
+        <h2 id="other-guides">@Text["다른 실습"]</h2>
+        <LearningGuideLinks CurrentPath="@Guide.Path" Language="@Text.Language" />
+        <a class="font-semibold underline" href="@ForumLink("/llm-wiki")">@Text["Slogs LLM Wiki 소개"]</a>
+    </section>
+</article>
+
+@code {
+    [SupplyParameterFromQuery(Name = "lang")]
+    public string? RequestedLanguage { get; set; }
+
+    private Uri Origin => new(Navigation.Uri);
+    private SlogsLearningGuide Guide => SlogsLearningGuide.Find(Origin.AbsolutePath)
+        ?? throw new InvalidOperationException("A learning guide route is missing its catalog entry.");
+    private UiText Text => new(PostLanguages.ManualChoice(RequestedLanguage) ?? Ui.Language);
+    private string CanonicalPath => PostLanguages.Link(ForumLink(Guide.Path), RequestedLanguage);
+    private LanguageAlternate[] Alternates =>
+        LanguageAlternate.ForPublicEditions(ForumLink(Guide.Path), PostLanguages.Supported);
+
+    private string ForumLink(string path) => SlogsSite.ForumLink(Origin, path);
+}

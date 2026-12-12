@@ -26,7 +26,8 @@ public sealed partial class KnowledgeCorpusService(
     {
         "private",
         "organization",
-        "public_shared"
+        "public_shared",
+        "public_quotation"
     };
     private static readonly HashSet<string> AllowedOwnerKinds = new(StringComparer.Ordinal)
     {
@@ -237,6 +238,65 @@ public sealed partial class KnowledgeCorpusService(
             cancellationToken);
     }
 
+        public async Task<IReadOnlyList<KnowledgeChunkRecall>> RecallBibleChapterAsync(
+                KnowledgeCorpusActor actorContext,
+                string query,
+                CancellationToken cancellationToken = default)
+        {
+                var actor = ValidateActor(actorContext);
+                if (!TryExtractExplicitBibleChapter(query, out var chapter))
+                {
+                        return [];
+                }
+
+                var scopeKeys = actor.OrganizationKeys.ToArray();
+                await using var db = await dbFactory.CreateDbContextAsync(cancellationToken);
+                await EnsureConnectionOpenAsync(db, cancellationToken);
+                await using var command = CreateCommand(db,
+                        """
+                        SELECT k."CollectionId", k."Version", k."OwnerUserName", c."Domain", k."DocumentId", d."Title",
+                                     k."ChunkId", k."Text", k."StartLocator", k."EndLocator", c."License", c."SourceUri", d."SourceLocator"
+                        FROM "LlmWikiKnowledgeChunks" k
+                        INNER JOIN "LlmWikiKnowledgeCollections" c
+                            ON c."CollectionId"=k."CollectionId" AND c."Version"=k."Version" AND c."OwnerUserName"=k."OwnerUserName"
+                        INNER JOIN "LlmWikiKnowledgeDocuments" d
+                            ON d."CollectionId"=k."CollectionId" AND d."Version"=k."Version" AND d."OwnerUserName"=k."OwnerUserName" AND d."DocumentId"=k."DocumentId"
+                        WHERE c."Status"='active' AND c."Domain"='bible'
+                            AND k."StructureNodeId" LIKE ('chapter:%.' || @chapter::text)
+                            AND POSITION(LOWER(REPLACE(d."Title", ' ', '')) IN LOWER(regexp_replace(@query, '\s+', '', 'g'))) > 0
+                            AND (
+                                c."Visibility" IN ('public_shared', 'public_quotation')
+                                OR (c."OwnerKind"='system' AND @isAdmin)
+                                OR (c."OwnerKind"='user' AND c."OwnerKey"=@owner)
+                                OR (c."OwnerKind"='organization' AND c."OwnerKey"=ANY(@scopeKeys))
+                                OR (c."Visibility"='organization' AND c."ScopeKey"=ANY(@scopeKeys))
+                                OR EXISTS (
+                                        SELECT 1 FROM "LlmWikiKnowledgeCollectionAcl" acl
+                                        WHERE acl."CollectionId"=c."CollectionId" AND acl."Version"=c."Version" AND acl."OwnerUserName"=c."OwnerUserName"
+                                            AND ((acl."PrincipalKind"='user' AND acl."PrincipalKey"=@owner)
+                                                OR (acl."PrincipalKind"='organization' AND acl."PrincipalKey"=ANY(@scopeKeys)))
+                                )
+                            )
+                        ORDER BY k."CollectionId", k."Version", k."Ordinal";
+                        """);
+                command.Parameters.Add(new NpgsqlParameter("chapter", chapter));
+                command.Parameters.Add(new NpgsqlParameter("query", query));
+                command.Parameters.Add(new NpgsqlParameter("owner", actor.UserName));
+                command.Parameters.Add(new NpgsqlParameter("isAdmin", actor.IsAdmin));
+                command.Parameters.Add(new NpgsqlParameter("scopeKeys", NpgsqlDbType.Array | NpgsqlDbType.Text) { Value = scopeKeys });
+                await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+                var results = new List<KnowledgeChunkRecall>();
+                while (await reader.ReadAsync(cancellationToken))
+                {
+                        results.Add(new KnowledgeChunkRecall(
+                                reader.GetString(0), reader.GetString(1), reader.GetString(3), reader.GetString(4), reader.GetString(5),
+                                reader.GetString(6), reader.GetString(7), reader.GetString(8), reader.GetString(9), 100, [],
+                                reader.GetString(10), reader.GetString(11), reader.GetString(12), reader.GetString(2)));
+                }
+
+                return results;
+        }
+
     public async Task<IReadOnlyList<KnowledgeChunkRecall>> ReadLinkedChunksAsync(
         KnowledgeCorpusActor actor,
         IReadOnlyCollection<LlmWikiKnowledgeLink> links,
@@ -275,6 +335,7 @@ public sealed partial class KnowledgeCorpusService(
                   AND c."Status"='active'
                   AND (
                     c."Visibility"='public_shared'
+                    OR c."Visibility"='public_quotation'
                     OR (c."OwnerKind"='system' AND @isAdmin)
                     OR (c."OwnerKind"='user' AND c."OwnerKey"=@owner)
                     OR (c."OwnerKind"='organization' AND c."OwnerKey"=ANY(@scopeKeys))
@@ -614,6 +675,12 @@ public sealed partial class KnowledgeCorpusService(
             throw new InvalidOperationException("공용 지식 컬렉션에는 재배포 허가가 필요합니다.");
         }
 
+        if (visibility == "public_quotation"
+            && (!value.Domain.Equals("bible", StringComparison.OrdinalIgnoreCase) || value.RedistributionAllowed))
+        {
+            throw new InvalidOperationException("공개 인용 열람은 재배포가 허용되지 않은 성경 컬렉션에만 사용할 수 있습니다.");
+        }
+
         if (value.ExpectedChunkCount <= 0)
         {
             throw new InvalidDataException("expectedChunkCount는 양수여야 합니다.");
@@ -718,7 +785,7 @@ public sealed partial class KnowledgeCorpusService(
                 throw new UnauthorizedAccessException("확인된 소유자 주체만 지식 컬렉션을 생성할 수 있습니다.");
             }
 
-            if (collection.Visibility == "public_shared" && !actor.IsAdmin)
+            if (collection.Visibility is "public_shared" or "public_quotation" && !actor.IsAdmin)
             {
                 throw new UnauthorizedAccessException("새 공용 지식 컬렉션의 공개 활성화에는 관리자 권한이 필요합니다.");
             }
@@ -733,8 +800,8 @@ public sealed partial class KnowledgeCorpusService(
             return;
         }
 
-        if (collection.Visibility == "public_shared"
-            && resolution.ExistingVisibility != "public_shared"
+        if (collection.Visibility is "public_shared" or "public_quotation"
+            && !string.Equals(collection.Visibility, resolution.ExistingVisibility, StringComparison.Ordinal)
             && !actor.IsAdmin)
         {
             throw new UnauthorizedAccessException("공용 읽기 범위로의 전환에는 관리자 권한이 필요합니다.");
@@ -1336,6 +1403,7 @@ public sealed partial class KnowledgeCorpusService(
                     AND c."Version"=@versionFilter AND c."OwnerKind"='organization' AND c."OwnerKey"=@organizationFilter))
                   AND (
                     c."Visibility"='public_shared'
+                    OR c."Visibility"='public_quotation'
                     OR (c."OwnerKind"='system' AND @isAdmin)
                     OR (c."OwnerKind"='user' AND c."OwnerKey"=@owner)
                     OR (c."OwnerKind"='organization' AND c."OwnerKey"=ANY(@scopeKeys))
@@ -1508,6 +1576,7 @@ public sealed partial class KnowledgeCorpusService(
                     AND c."Version"=@versionFilter AND c."OwnerKind"='organization' AND c."OwnerKey"=@organizationFilter))
               AND (
                 c."Visibility"='public_shared'
+                OR c."Visibility"='public_quotation'
                 OR (c."OwnerKind"='system' AND @isAdmin)
                 OR (c."OwnerKind"='user' AND c."OwnerKey"=@owner)
                 OR (c."OwnerKind"='organization' AND c."OwnerKey"=ANY(@scopeKeys))
@@ -1581,6 +1650,7 @@ public sealed partial class KnowledgeCorpusService(
                     AND c."Version"=@versionFilter AND c."OwnerKind"='organization' AND c."OwnerKey"=@organizationFilter))
                   AND (
                     c."Visibility"='public_shared'
+                    OR c."Visibility"='public_quotation'
                     OR (c."OwnerKind"='system' AND @isAdmin)
                     OR (c."OwnerKind"='user' AND c."OwnerKey"=@owner)
                     OR (c."OwnerKind"='organization' AND c."OwnerKey"=ANY(@scopeKeys))
@@ -1691,6 +1761,7 @@ public sealed partial class KnowledgeCorpusService(
                     AND c."Version"=@versionFilter AND c."OwnerKind"='organization' AND c."OwnerKey"=@organizationFilter))
                   AND (
                     c."Visibility"='public_shared'
+                    OR c."Visibility"='public_quotation'
                     OR (c."OwnerKind"='system' AND @isAdmin)
                     OR (c."OwnerKind"='user' AND c."OwnerKey"=@owner)
                     OR (c."OwnerKind"='organization' AND c."OwnerKey"=ANY(@scopeKeys))
@@ -1797,6 +1868,7 @@ public sealed partial class KnowledgeCorpusService(
                 WHERE c."Status"='active'
                   AND (
                     c."Visibility"='public_shared'
+                    OR c."Visibility"='public_quotation'
                     OR (c."OwnerKind"='system' AND @isAdmin)
                     OR (c."OwnerKind"='user' AND c."OwnerKey"=@owner)
                     OR (c."OwnerKind"='organization' AND c."OwnerKey"=ANY(@scopeKeys))
@@ -1892,6 +1964,22 @@ public sealed partial class KnowledgeCorpusService(
             ? new(int.Parse(match.Groups["chapter"].Value, System.Globalization.CultureInfo.InvariantCulture),
                 int.Parse(match.Groups["verse"].Value, System.Globalization.CultureInfo.InvariantCulture))
             : null;
+    }
+
+    internal static bool TryExtractExplicitBibleChapter(string query, out int chapter)
+    {
+        var match = Regex.Match(
+            query.Normalize(NormalizationForm.FormKC),
+            @"(?<chapter>[1-9][0-9]*)\s*장\s*(?:전체|본문|읽어|보여)",
+            RegexOptions.CultureInvariant);
+        if (!match.Success)
+        {
+            chapter = 0;
+            return false;
+        }
+
+        chapter = int.Parse(match.Groups["chapter"].Value, System.Globalization.CultureInfo.InvariantCulture);
+        return true;
     }
 
     internal static bool HasSingleExplicitLocatorQuery(string query)

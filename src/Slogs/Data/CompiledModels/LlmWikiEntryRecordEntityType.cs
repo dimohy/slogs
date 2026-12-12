@@ -20,7 +20,7 @@ namespace Slogs.Data.CompiledModels
                 "Slogs.Data.LlmWikiEntryRecord",
                 typeof(LlmWikiEntryRecord),
                 baseEntityType,
-                propertyCount: 16,
+                propertyCount: 17,
                 navigationCount: 1,
                 foreignKeyCount: 1,
                 unnamedIndexCount: 6,
@@ -74,6 +74,14 @@ namespace Slogs.Data.CompiledModels
                 fieldInfo: typeof(LlmWikiEntryRecord).GetField("<CreatedAt>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
                 sentinel: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified));
             createdAt.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+            var editionsJson = runtimeEntityType.AddProperty(
+                "EditionsJson",
+                typeof(string),
+                propertyInfo: typeof(LlmWikiEntryRecord).GetProperty("EditionsJson", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(LlmWikiEntryRecord).GetField("<EditionsJson>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                nullable: true);
+            editionsJson.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
 
             var isPublic = runtimeEntityType.AddProperty(
                 "IsPublic",

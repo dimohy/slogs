@@ -6,6 +6,28 @@ namespace Slogs.Tests;
 public sealed class SeoMetadataTests
 {
     [Fact]
+    public void EachTranslationAndDefaultHaveTheSameReciprocalLinksInTheSitemap()
+    {
+        const string path = "/@writer/언어";
+        const string origin = "https://space.slogs.dev";
+        string[] languages = ["en", "zh-Hans", "ja"];
+        var entries = SeoMetadata.PublicEditionEntries(new(path), languages);
+        var document = System.Xml.Linq.XDocument.Parse(SeoMetadata.BuildSitemapXml(origin, entries));
+        var rows = document.Root!.Elements().ToArray();
+        var locations = rows.Select(row => row.Elements().First().Value).Order().ToArray();
+        Assert.Equal(4, rows.Length);
+        foreach (var row in rows)
+        {
+            var links = row.Elements(System.Xml.Linq.XName.Get("link", "http://www.w3.org/1999/xhtml")).ToArray();
+            Assert.Equal(locations, links.Select(link => link.Attribute("href")!.Value).Order());
+            Assert.Equal(["en", "zh-Hans", "ja", "x-default"], links.Select(link => link.Attribute("hreflang")!.Value));
+        }
+        Assert.Equal(path, LanguageAlternate.CanonicalPath(path, languages, null, "en"));
+        Assert.Equal(path + "?lang=zh-Hans", LanguageAlternate.CanonicalPath(path, languages, "zh", "zh-Hans"));
+        Assert.Equal(path, LanguageAlternate.CanonicalPath(path, ["ja"], "ja", "ja"));
+        Assert.Empty(LanguageAlternate.ForPublicEditions(path, []));
+    }
+    [Fact]
     public void BuildRobotsTxtDoesNotBlockPublicFeedFiles()
     {
         var robots = SeoMetadata.BuildRobotsTxt("https://slogs.dev/");
@@ -18,6 +40,28 @@ public sealed class SeoMetadataTests
         Assert.DoesNotContain("# Full LLM Markdown export: https://slogs.dev/llms-full.txt", lines);
         Assert.DoesNotContain("# RSS feed: https://slogs.dev/feed.xml", lines);
         Assert.DoesNotContain("# JSON feed: https://slogs.dev/feed.json", lines);
+    }
+
+    [Fact]
+    public void RobotsBlocksWritingWithoutBlockingThePublicWriterDirectory()
+    {
+        var rules = SeoMetadata.BuildRobotsTxt("https://space.slogs.dev/")
+            .Split('\n')
+            .Where(line => line.StartsWith("Disallow: /write", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(["Disallow: /write$", "Disallow: /write?", "Disallow: /write/"], rules);
+    }
+
+    [Fact]
+    public void RobotsAllowsTheLegacyWikiRedirectWithoutAllowingPersonalWikiPaths()
+    {
+        var rules = SeoMetadata.BuildRobotsTxt("https://slogs.dev/")
+            .Split('\n')
+            .Where(line => line.Contains(": /me", StringComparison.Ordinal))
+            .ToArray();
+
+        Assert.Equal(["Disallow: /me", "Allow: /me/llm-wiki$"], rules);
     }
 
     [Fact]
@@ -37,21 +81,23 @@ public sealed class SeoMetadataTests
             ReadTimeMinutes = 2
         };
 
+        var document = ReadingDocument(post);
+        var group = new PublicReadingGroup(document, []);
         var llmsText = SeoMetadata.BuildLlmsTxt(
-            "https://slogs.dev/",
-            [post],
+            SlogsSite.SpaceOrigin,
+            [group],
             [("verification", 1)],
             [("identity flow", 1)],
             [("devin", 1)]);
-        var llmsFullText = SeoMetadata.BuildLlmsFullTxt("https://slogs.dev/", [post]);
-        var postMarkdown = SeoMetadata.BuildPostMarkdown("https://slogs.dev/", post);
+        var llmsFullText = SeoMetadata.BuildLlmsFullTxt(SlogsSite.SpaceOrigin, [group]);
+        var postMarkdown = SeoMetadata.BuildPublicMarkdown(SlogsSite.SpaceOrigin, document);
         post.ViewCount = 5;
         post.LikedBy.Add("mina");
         post.AddComment(new BlogComment { Author = "junho", Content = "검증 태그가 이어집니다." });
 
         var jsonLd = SeoMetadata.PublicLogNodeJsonLd("https://slogs.dev/", post, "/@devin/verified-flow-log", null);
 
-        Assert.Contains("지식 로그 플랫폼", SeoMetadata.DefaultDescription);
+        Assert.Contains("블로그 서비스", SeoMetadata.DefaultDescription);
         Assert.Contains("knowledge-log platform", llmsText);
         Assert.Contains("Only public shared knowledge logs are exposed here.", llmsText);
         Assert.Contains("Public knowledge logs", llmsText);
@@ -66,8 +112,8 @@ public sealed class SeoMetadataTests
         Assert.Contains("Single Markdown file containing the current public knowledge-log corpus.", llmsText);
         Assert.Contains("public knowledge-log Markdown", llmsFullText);
         Assert.Contains("Current public Markdown corpus for slogs.", llmsFullText);
-        Assert.Contains("- Public log: https://slogs.dev/@devin/verified-flow-log", postMarkdown);
-        Assert.Contains("- Markdown version: https://slogs.dev/@devin/verified-flow-log.md", postMarkdown);
+        Assert.Contains("- Public log: https://space.slogs.dev/@devin/verified-flow-log", postMarkdown);
+        Assert.Contains("- Markdown version: https://space.slogs.dev/@devin/verified-flow-log.md", postMarkdown);
         Assert.Contains("- Slogger home: @devin", postMarkdown);
         Assert.Contains("- Published: 2026-07-07", postMarkdown);
         Assert.Contains("- Updated: 2026-07-07", postMarkdown);
@@ -118,9 +164,10 @@ public sealed class SeoMetadataTests
             ReadTimeMinutes = 1
         };
 
-        var rss = SeoMetadata.BuildRssFeedXml("https://slogs.dev/", [post]);
-        var atom = SeoMetadata.BuildAtomFeedXml("https://slogs.dev/", [post]);
-        var jsonFeed = SeoMetadata.BuildJsonFeed("https://slogs.dev/", [post]);
+        var document = ReadingDocument(post);
+        var rss = SeoMetadata.BuildRssFeedXml(SlogsSite.SpaceOrigin, [document]);
+        var atom = SeoMetadata.BuildAtomFeedXml(SlogsSite.SpaceOrigin, [document]);
+        var jsonFeed = SeoMetadata.BuildJsonFeed(SlogsSite.SpaceOrigin, [document]);
 
         foreach (var feedText in new[] { rss, atom, jsonFeed })
         {
@@ -130,6 +177,48 @@ public sealed class SeoMetadataTests
             Assert.DoesNotContain("\"title\":\"slogs\"", feedText);
         }
     }
+
+    [Fact]
+    public void ForumIndexAndFeedsAdvertiseTheForumAndUseTheActualEditionAddress()
+    {
+        var original = new PublicReadingDocument("/forum/t/example", "원문", "devin", "요약", "본문",
+            DateTime.UnixEpoch, DateTime.UnixEpoch, "ko");
+        var group = new PublicReadingGroup(original, [original with { Title = "Japanese", Language = "ja", Body = "日本語本文" }]);
+        var edition = Assert.IsType<PublicReadingDocument>(group.Select("ja"));
+        var guide = SeoMetadata.BuildLlmsTxt(SlogsSite.ForumOrigin, [group]);
+        var full = SeoMetadata.BuildLlmsFullTxt(SlogsSite.ForumOrigin, [group]);
+
+        Assert.Contains("https://slogs.dev/forum/t/example.md?lang=ja", guide);
+        Assert.Contains("https://slogs.dev/forum/t/example?lang=ja", full);
+        Assert.Contains("日本語本文", full);
+        Assert.DoesNotContain("https://slogs.dev/@devin", guide);
+        Assert.Null(group.Select("en"));
+        Assert.Null(group.Select("not-a-language"));
+        var jsonFeed = SeoMetadata.BuildJsonFeed(SlogsSite.ForumOrigin, [edition]);
+        foreach (var feed in new[]
+        {
+            SeoMetadata.BuildRssFeedXml(SlogsSite.ForumOrigin, [edition]),
+            SeoMetadata.BuildAtomFeedXml(SlogsSite.ForumOrigin, [edition]),
+            jsonFeed
+        })
+        {
+            Assert.Contains(SeoMetadata.ForumFeedTitle, feed);
+            Assert.Contains("https://slogs.dev/forum/t/example?lang=ja", feed);
+        }
+        Assert.Contains("\"id\":\"https://slogs.dev/forum/t/example\"", jsonFeed);
+        Assert.DoesNotContain("\"image\":null", jsonFeed);
+        Assert.DoesNotContain("\"url\":null", jsonFeed);
+    }
+
+    private static PublicReadingDocument ReadingDocument(BlogPost post) =>
+        new(SeoMetadata.PostPath(post), post.Title, post.Author, post.Summary, post.Body,
+            post.PublishedAt, post.UpdatedAt, post.Language ?? PostLanguages.Korean)
+        {
+            AuthorPath = SeoMetadata.WriterPath(post.Author),
+            Tags = post.Tags,
+            Series = post.Series,
+            ReadTimeMinutes = post.ReadTimeMinutes
+        };
 
     [Fact]
     public void WebSiteJsonLdFramesSearchAsSiteSearch()
@@ -225,8 +314,8 @@ public sealed class SeoMetadataTests
         Assert.Contains("\"@type\":\"Person\"", jsonLd);
         Assert.Contains("\"@type\":\"ItemList\"", jsonLd);
         Assert.Contains("\"@id\":\"https://slogs.dev/@devin#public-log-flow\"", jsonLd);
-        Assert.Contains("\"name\":\"Devin 지식 로그 홈\"", jsonLd);
-        Assert.Contains("\"name\":\"Devin 공개 지식 로그\"", jsonLd);
+        Assert.Contains("\"name\":\"Devin 블로그 홈\"", jsonLd);
+        Assert.Contains("\"name\":\"Devin 공개 글\"", jsonLd);
         Assert.Contains("\"alternateName\":\"@devin\"", jsonLd);
         Assert.Contains("\"@type\":\"CreativeWork\"", jsonLd);
         Assert.Contains("\"genre\":\"knowledge log\"", jsonLd);

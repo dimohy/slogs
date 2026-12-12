@@ -4,22 +4,41 @@
     <meta name="description" content="@EffectiveDescription" />
     <meta name="robots" content="@RobotsContent" />
     <link rel="canonical" href="@CanonicalUrl" />
-    <meta property="og:locale" content="ko_KR" />
+    @if (!NoIndex && MarkdownPath is { } path)
+    {
+        <link rel="alternate" type="text/markdown" href="@SeoMetadata.EscapedAbsoluteUrl(Navigation.BaseUri, path)" />
+    }
+    @foreach (var link in Alternates)
+    {
+        <link rel="alternate" hreflang="@link.Language" href="@SeoMetadata.EscapedAbsoluteUrl(Navigation.BaseUri, link.Path)" />
+    }
+    <meta property="og:locale" content="@(ShareCard?.Locale ?? HomeShareCard.GetLocale(PageLanguage ?? Ui.Language))" />
     <meta property="og:site_name" content="@SeoMetadata.SiteName" />
-    <meta property="og:title" content="@EffectiveTitle" />
-    <meta property="og:description" content="@EffectiveDescription" />
+    <meta property="og:title" content="@SocialTitle" />
+    <meta property="og:description" content="@SocialDescription" />
     <meta property="og:type" content="@Type" />
     <meta property="og:url" content="@CanonicalUrl" />
     @if (!string.IsNullOrWhiteSpace(AbsoluteImageUrl))
     {
         <meta property="og:image" content="@AbsoluteImageUrl" />
+        @if (ShareCard is not null)
+        {
+            <meta property="og:image:type" content="@HomeShareCard.ImageType" />
+            <meta property="og:image:width" content="@HomeShareCard.ImageWidth" />
+            <meta property="og:image:height" content="@HomeShareCard.ImageHeight" />
+            <meta property="og:image:alt" content="@ShareCard.ImageAlt" />
+        }
     }
     <meta name="twitter:card" content="@(string.IsNullOrWhiteSpace(AbsoluteImageUrl) ? "summary" : "summary_large_image")" />
-    <meta name="twitter:title" content="@EffectiveTitle" />
-    <meta name="twitter:description" content="@EffectiveDescription" />
+    <meta name="twitter:title" content="@SocialTitle" />
+    <meta name="twitter:description" content="@SocialDescription" />
     @if (!string.IsNullOrWhiteSpace(AbsoluteImageUrl))
     {
         <meta name="twitter:image" content="@AbsoluteImageUrl" />
+        @if (ShareCard is not null)
+        {
+            <meta name="twitter:image:alt" content="@ShareCard.ImageAlt" />
+        }
     }
     @if (!string.IsNullOrWhiteSpace(Author))
     {
@@ -35,8 +54,12 @@
     [Parameter] public string? Title { get; set; }
     [Parameter] public string? Description { get; set; }
     [Parameter] public string? CanonicalPath { get; set; }
+    [Parameter] public string? MarkdownPath { get; set; }
+    [Parameter] public IReadOnlyList<LanguageAlternate> Alternates { get; set; } = [];
+    [Parameter] public string? PageLanguage { get; set; }
     [Parameter] public string Type { get; set; } = "website";
     [Parameter] public string? ImageUrl { get; set; }
+    [Parameter] public HomeShareCard? ShareCard { get; set; }
     [Parameter] public string? Author { get; set; }
     [Parameter] public bool NoIndex { get; set; }
     [Parameter] public string? JsonLd { get; set; }
@@ -45,15 +68,20 @@
 
     private string EffectiveDescription => SeoMetadata.NormalizeDescription(Description);
 
+    private string SocialTitle => ShareCard?.Title ?? EffectiveTitle;
+
+    private string SocialDescription => ShareCard?.Description ?? EffectiveDescription;
+
     private string RobotsContent => NoIndex
         ? "noindex, nofollow"
         : "index, follow, max-snippet:-1, max-image-preview:large, max-video-preview:-1";
 
     private string CanonicalUrl => SeoMetadata.EscapedAbsoluteUrl(Navigation.BaseUri, GetCanonicalPath());
 
-    private string? AbsoluteImageUrl => string.IsNullOrWhiteSpace(ImageUrl)
-        ? null
-        : SeoMetadata.EscapedAbsoluteUrl(Navigation.BaseUri, ImageUrl);
+    private string? AbsoluteImageUrl => (ShareCard?.ImagePath ?? ImageUrl) is { } imagePath
+        && !string.IsNullOrWhiteSpace(imagePath)
+        ? SeoMetadata.EscapedAbsoluteUrl(Navigation.BaseUri, imagePath)
+        : null;
 
     private string GetCanonicalPath()
     {

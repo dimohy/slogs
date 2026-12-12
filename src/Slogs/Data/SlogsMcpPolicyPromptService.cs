@@ -88,18 +88,30 @@ public sealed partial class SlogsMcpPolicyPromptService(IDbContextFactory<SlogsD
     {
         var value = request.Trim();
         var namesSlogsLlmWiki = value.Contains("slogs", StringComparison.OrdinalIgnoreCase)
-            && value.Contains("llm wiki", StringComparison.OrdinalIgnoreCase);
-        var namesPolicyOrPrompt = namesSlogsLlmWiki
+            && (value.Contains("llm wiki", StringComparison.OrdinalIgnoreCase)
+                || value.Contains("llm 위키", StringComparison.OrdinalIgnoreCase));
+        // The policy's unambiguous short name is also an explicit asset name.
+        // This does not authorize general Slogs LLM feature or memory requests.
+        var namesPolicyAlias = Regex.IsMatch(value, @"\bSlogs\s+LLM\s+(?:정책|policy\b)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        var namesPolicyAsset = (namesSlogsLlmWiki || namesPolicyAlias)
             && (value.Contains("프롬프트", StringComparison.Ordinal)
                 || value.Contains("prompt", StringComparison.OrdinalIgnoreCase)
                 || value.Contains("정책", StringComparison.Ordinal)
-                || value.Contains("policy", StringComparison.OrdinalIgnoreCase));
+                || value.Contains("policy", StringComparison.OrdinalIgnoreCase)
+                || value.Contains("지침", StringComparison.Ordinal)
+                || value.Contains("instructions", StringComparison.OrdinalIgnoreCase));
         var requestsChange = new[]
         {
-            "수정", "변경", "업데이트", "고쳐", "반영", "적용",
+            "수정", "변경", "업데이트", "고쳐", "반영", "적용", "보완",
             "modify", "update", "change", "apply", "reflect", "incorporate"
         }
-            .Any(term => value.Contains(term, StringComparison.OrdinalIgnoreCase));
+            .Any(term => value.Contains(term, StringComparison.OrdinalIgnoreCase))
+            || Regex.IsMatch(value, @"강화해\s*(?:줘|주세요|주십시오)|^\s*(?:please\s+)?(?:strengthen|reinforce|harden)\b",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            || Regex.IsMatch(value, @"개선(?:해\s*(?:줘|주세요|주십시오)|한\s*(?:후|뒤)(?:에)?\s*(?:계속|진행)|하고\s*(?:계속|진행))|^\s*(?:please\s+)?improve\b",
+                RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            || Regex.IsMatch(value, @"(?:정비|교정)(?:해\s*(?:줘|주세요|주십시오)|하고)",
+                RegexOptions.CultureInvariant);
         var namesSystemEvolution = namesSlogsLlmWiki
             && ((value.Contains("시스템", StringComparison.Ordinal)
                     && value.Contains("진화", StringComparison.Ordinal))
@@ -108,7 +120,14 @@ public sealed partial class SlogsMcpPolicyPromptService(IDbContextFactory<SlogsD
         var requestsSystemEvolution = namesSystemEvolution
             && new[] { "해줘", "시켜", "요청", "원해", "continue", "please", "request" }
                 .Any(term => value.Contains(term, StringComparison.OrdinalIgnoreCase));
-        return (namesPolicyOrPrompt && requestsChange) || requestsSystemEvolution;
+        // A named Shaping+Slogs workflow repair is explicit system maintenance,
+        // even when the user uses the Korean product name rather than "LLM Wiki".
+        // Mere feature/UI/memory requests still cannot authorize policy changes.
+        var namesWorkflowMaintenance = Regex.IsMatch(value, @"에이전틱\s*셰이핑|agentic\s*shaping", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            && Regex.IsMatch(value, @"슬로그|\bslogs\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            && Regex.IsMatch(value, @"워크플로우|workflow|\bSOP\b|실행\s*절차|그것을\s*사용하는\s*슬로그", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)
+            && Regex.IsMatch(value, @"발생하지\s*않도록|재발\s*(?:방지|하지)|prevent\s+(?:this|recurrence)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+        return (namesPolicyAsset && requestsChange) || requestsSystemEvolution || (namesWorkflowMaintenance && requestsChange);
     }
 
     public static string NextVersion(string currentVersion, DateTimeOffset now)
@@ -132,6 +151,12 @@ public sealed partial class SlogsMcpPolicyPromptService(IDbContextFactory<SlogsD
             || !PromptVersionRegex().IsMatch(markdown))
         {
             throw new InvalidOperationException($"{language} 정책 프롬프트의 제목 또는 Prompt Version 줄이 올바르지 않습니다.");
+        }
+
+        var progressFailures = SlogsProgressReportContract.ValidateMarkdown(markdown);
+        if (progressFailures.Count > 0)
+        {
+            throw new InvalidOperationException($"{language} 정책의 진행률 실행 계약이 올바르지 않습니다: {string.Join(", ", progressFailures)}");
         }
     }
 

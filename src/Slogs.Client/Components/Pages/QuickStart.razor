@@ -1,0 +1,63 @@
+@page "/start"
+@inject NavigationManager Navigation
+
+<PageTitle>@(Ui["LLM Wiki와 옵시디언으로 시작하기"]) | slogs</PageTitle>
+<SeoHead Title="@(Ui["LLM Wiki와 옵시디언으로 시작하기"])"
+         Description="@(Ui["옵시디언 노트로 슬로그 초안을 만들거나, LLM Wiki에 남긴 작업 기준을 새 AI 대화에서 다시 써 보세요."])"
+         CanonicalPath="@(SlogsSite.ForumLink(new Uri(Navigation.BaseUri), "/start"))" />
+
+<article class="slogs-start" aria-labelledby="first-use-title">
+    <header>
+        <h1 id="first-use-title">@(Ui["작업 노트를 다음 AI 작업에 쓰기"])</h1>
+        <p>@(Ui["옵시디언 노트로 슬로그 초안을 만들거나, LLM Wiki에 남긴 작업 기준을 새 AI 대화에서 다시 써 보세요."])</p>
+        <nav class="slogs-start-links" aria-label="@(Ui["시작 방법 선택"])">
+            <a class="forum-button" href="@(GuidePath + "#first-memory")">@(Ui["AI가 기억할 기준 남기기"])</a>
+            <a class="forum-button" href="@(GuidePath + "#first-obsidian-note")">@(Ui["옵시디언 노트 한 장 연결하기"])</a>
+            <a href="@SlogsSite.ForumLink(Origin, "/llm-wiki")">@(Ui["Slogs LLM Wiki 소개"])</a>
+        </nav>
+    </header>
+
+    <section aria-labelledby="quick-start-guides">
+        <h2 id="quick-start-guides">@(Ui["따라 하기"])</h2>
+        <LearningGuideLinks />
+    </section>
+
+    <section aria-labelledby="first-use-example">
+        <h2 id="first-use-example">@(Ui["작업 기준 하나가 다음 작업에 쓰이는 과정"])</h2>
+        <blockquote>@(Ui["공개 API 이름을 바꾸면 문서에 있는 호출 예제도 함께 확인한다."])</blockquote>
+        <p>@(Ui["이 기준을 남기고 새 대화에서 API 이름 변경을 요청해 보세요. AI가 기억을 읽고 문서의 호출 예제를 확인했는지 살펴봅니다. 공유할 내용은 슬로그 초안으로 정리하고, 검토한 부분만 게시할 수 있습니다."])</p>
+        <a href="@PostLanguages.Link(SlogsSite.SpaceLink(Origin, "/@dimohy/slogs-llm-wiki-getting-started-20261126"), Ui.Language)">@(Ui["실제 LLM Wiki 사용 기록 읽기"])</a>
+    </section>
+
+    <section id="first-memory" aria-labelledby="first-memory-title">
+        <h2 id="first-memory-title">@(Ui["AI가 기억할 기준 남기기"])</h2>
+        <p>@(Ui["Codex에 Slogs LLM Wiki를 연결하고, 비공개로 남긴 기준을 새 대화에서 찾아 실제 작업에 적용해 봅니다."])</p>
+        <div class="slogs-start-links">
+            <a class="forum-button" href="@GuideLink(SlogsLearningGuide.CodexMemoryPath)">@(Ui["새 Codex 대화에서 작업 기준 다시 쓰기"])</a>
+            <a href="@SlogsSite.ForumLink(Origin, "/llm-wiki/plugins")">@(Ui["AI 도구별 설치 방법 보기"])</a>
+        </div>
+    </section>
+
+    <section id="first-obsidian-note" aria-labelledby="first-obsidian-title">
+        <h2 id="first-obsidian-title">@(Ui["옵시디언 노트 한 장 연결하기"])</h2>
+        <p>@(Ui["Slogs Sync로 옵시디언의 Markdown 노트 한 장을 보내고, 슬로그에서 작성자만 볼 수 있는 초안을 확인합니다."])</p>
+        <div class="slogs-start-links">
+            <a class="forum-button" href="@GuideLink(SlogsLearningGuide.ObsidianNotePath)">@(Ui["옵시디언 노트 한 장으로 슬로그 초안 만들기"])</a>
+            <a href="@SamplePath" download="slogs-first-note.md">@(Ui["샘플 노트 받기"])</a>
+        </div>
+    </section>
+
+    <section aria-labelledby="first-use-discussion">
+        <h2 id="first-use-discussion">@(Ui["AI한테 같은 말을 또 한 적 있나요?"])</h2>
+        <p>@(Ui["AI에게 같은 말을 또 해야 했던 일이 있다면 포럼에 한 줄 남겨 보세요. 어떤 작업이었는지, 다음에는 어떤 기준을 기억하면 좋을지 함께 적으면 다른 사람도 자기 작업에 써 볼 수 있습니다."])</p>
+        <p>@(Ui["처음 써 봤다면 초안을 확인했는지, 새 대화에서 기준을 다시 썼는지, 또는 어디서 막혔는지 알려 주세요. 7일 안에 다른 작업에서 다시 썼다면 같은 글에 한 줄 더 남겨 주세요."])</p>
+        <a href="@PostLanguages.Link(SlogsSite.ForumLink(Origin, "/forum/t/8b4eb35b-7e30-4528-ab58-a47f375a91a5"), Ui.Language)">@(Ui["포럼에서 이야기 나누기"])</a>
+    </section>
+</article>
+
+@code {
+    private Uri Origin => new(Navigation.Uri);
+    private string GuidePath => Origin.PathAndQuery;
+    private string SamplePath => $"/samples/first-note/{Ui.Language}.md";
+    private string GuideLink(string path) => PostLanguages.Link(SlogsSite.ForumLink(Origin, path), Ui.Language);
+}

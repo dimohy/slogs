@@ -51,6 +51,8 @@ public sealed class BlogImageTests
             var connection = new SqliteConnection("DataSource=:memory:");
             await connection.OpenAsync();
             var services = new ServiceCollection();
+            services.AddHttpContextAccessor();
+            services.AddScoped<ContentLanguage>();
             services.AddSingleton<IWebHostEnvironment>(_ => new TestWebHostEnvironment());
             services.AddDbContextFactory<SlogsDbContext>(options => options.UseSqlite(connection));
             services.AddScoped<EditorImageStorage>();

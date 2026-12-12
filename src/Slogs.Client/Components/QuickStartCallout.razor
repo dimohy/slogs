@@ -1,0 +1,33 @@
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+@if (visible)
+{
+<aside class="slogs-start-callout" aria-label="@(Ui["LLM Wiki와 옵시디언으로 시작하기"])">
+    <div>
+        <p class="slogs-start-callout__title">@(Ui["작업 노트를 다음 AI 작업에 쓰기"])</p>
+        <p>@(Ui["LLM Wiki와 옵시디언을 연결한 사례를 보고, 샘플 노트 한 장으로 시작해 보세요."])</p>
+    </div>
+    <a class="forum-button" href="@SlogsSite.ForumLink(new Uri(Navigation.BaseUri), "/start")">@(Ui["사례 보고 시작하기"])</a>
+    <button class="slogs-start-dismiss" type="button" aria-label="@(Ui["시작 안내 닫기"])" @onclick="() => visible = false">×</button>
+</aside>
+}
+
+@code {
+    private bool visible;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        try
+        {
+            visible = await JS.InvokeAsync<bool>("slogsQuickStart.claimFirstVisit");
+        }
+        catch (JSDisconnectedException)
+        {
+            // The visitor left before the interactive circuit finished rendering.
+            return;
+        }
+        if (visible) StateHasChanged();
+    }
+}

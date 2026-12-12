@@ -36,53 +36,44 @@ public static class LlmWikiGraphSearchCommand
                 ORDER BY vector_score DESC, "Id"
                 LIMIT @graphSeedLimit
             ),
-            query_graph AS (
-                SELECT
-                    nodes."EntryId" AS "Id",
-                    SUM(
-                        nodes."Weight"
-                        / LN(2.0 + COALESCE(frequency."EntryCount", 1))
-                    ) AS graph_score
+            query_nodes AS (
+                SELECT nodes.*
                 FROM "LlmWikiEntryGraphNodes" AS nodes
-                INNER JOIN filtered_entries AS e
-                    ON e."Id" = nodes."EntryId"
-                LEFT JOIN "LlmWikiGraphNodeStatistics" AS frequency
-                    ON frequency."OwnerUserName" = nodes."OwnerUserName"
-                   AND frequency."NodeKey" = nodes."NodeKey"
-                WHERE nodes."OwnerUserName" = @owner
-                  AND nodes."NodeKey" = ANY(@queryNodeKeys)
-                GROUP BY nodes."EntryId"
+                INNER JOIN filtered_entries AS e ON e."Id" = nodes."EntryId"
+                WHERE nodes."OwnerUserName" = @owner AND nodes."NodeKey" = ANY(@queryNodeKeys)
+            ),
+            query_token_frequency AS (
+                -- Frequency belongs to the token, not its storage field. A rare tag
+                -- must not outweigh the same word in a more frequently indexed title.
+                SELECT split_part("NodeKey", ':', 2) AS token, COUNT(DISTINCT "EntryId") AS entry_count
+                FROM query_nodes GROUP BY token
+            ),
+            query_matches AS (
+                -- A token repeated in title, tags, prompt and content is one item of evidence.
+                -- Category matches remain an independent scope signal.
+                SELECT nodes."EntryId" AS "Id",
+                    CASE WHEN nodes."NodeType" IN ('category-path', 'category-term') THEN 'scope:' ELSE 'text:' END
+                        || split_part(nodes."NodeKey", ':', 2) AS evidence_key,
+                    MAX(nodes."Weight" * CASE
+                            WHEN nodes."NodeType" = 'tag' THEN 0.5
+                            WHEN nodes."NodeType" IN ('category-path', 'category-term') THEN 1.5
+                            ELSE 1.0 END
+                        / LN(2.0 + frequency.entry_count)) AS query_weight,
+                    MAX(CASE nodes."NodeType"
+                        WHEN 'title-phrase' THEN 0.85 WHEN 'title-term' THEN 0.55
+                        WHEN 'tag' THEN 0.45 WHEN 'category-path' THEN 0.36 WHEN 'category-term' THEN 0.30
+                        WHEN 'prompt-phrase' THEN 0.28 WHEN 'prompt-term' THEN 0.22
+                        WHEN 'content-phrase' THEN 0.18 WHEN 'content-term' THEN 0.14 ELSE 0.0 END
+                        / LN(2.0 + frequency.entry_count)) AS lexical_weight
+                FROM query_nodes AS nodes
+                INNER JOIN query_token_frequency AS frequency ON frequency.token = split_part(nodes."NodeKey", ':', 2)
+                GROUP BY nodes."EntryId", evidence_key
+            ),
+            query_graph AS (
+                SELECT "Id", SUM(query_weight) AS graph_score FROM query_matches GROUP BY "Id"
             ),
             lexical_match AS (
-                SELECT
-                    nodes."EntryId" AS "Id",
-                    LEAST(
-                        SUM(
-                            CASE nodes."NodeType"
-                                WHEN 'title-phrase' THEN 0.85
-                                WHEN 'title-term' THEN 0.55
-                                WHEN 'tag' THEN 0.45
-                                WHEN 'category-path' THEN 0.36
-                                WHEN 'category-term' THEN 0.30
-                                WHEN 'prompt-phrase' THEN 0.28
-                                WHEN 'prompt-term' THEN 0.22
-                                WHEN 'content-phrase' THEN 0.18
-                                WHEN 'content-term' THEN 0.14
-                                ELSE 0.0
-                            END
-                            / LN(2.0 + COALESCE(frequency."EntryCount", 1))
-                        ),
-                        1.15
-                    ) AS lexical_score
-                FROM "LlmWikiEntryGraphNodes" AS nodes
-                INNER JOIN filtered_entries AS e
-                    ON e."Id" = nodes."EntryId"
-                LEFT JOIN "LlmWikiGraphNodeStatistics" AS frequency
-                    ON frequency."OwnerUserName" = nodes."OwnerUserName"
-                   AND frequency."NodeKey" = nodes."NodeKey"
-                WHERE nodes."OwnerUserName" = @owner
-                  AND nodes."NodeKey" = ANY(@queryNodeKeys)
-                GROUP BY nodes."EntryId"
+                SELECT "Id", LEAST(SUM(lexical_weight), 1.15) AS lexical_score FROM query_matches GROUP BY "Id"
             ),
             seed_graph_nodes AS (
                 SELECT nodes."NodeKey"
@@ -97,12 +88,15 @@ public static class LlmWikiGraphSearchCommand
             expanded_graph AS (
                 SELECT
                     nodes."EntryId" AS "Id",
-                    SUM(nodes."Weight") * 0.25 AS graph_score
+                    SUM(nodes."Weight" / LN(2.0 + COALESCE(frequency."EntryCount", 1))) * 0.25 AS graph_score
                 FROM "LlmWikiEntryGraphNodes" AS nodes
                 INNER JOIN seed_graph_nodes AS seed_nodes
                     ON seed_nodes."NodeKey" = nodes."NodeKey"
                 INNER JOIN filtered_entries AS e
                     ON e."Id" = nodes."EntryId"
+                LEFT JOIN "LlmWikiGraphNodeStatistics" AS frequency
+                    ON frequency."OwnerUserName" = nodes."OwnerUserName"
+                   AND frequency."NodeKey" = nodes."NodeKey"
                 WHERE nodes."OwnerUserName" = @owner
                 GROUP BY nodes."EntryId"
             ),
@@ -399,7 +393,12 @@ public static class LlmWikiGraphSearchCommand
                         LEAST(
                             GREATEST(
                                 CASE WHEN @maxGraphHops = 1
-                                    THEN ranked.base_rank_score / 2.40
+                                    -- Keep a strong semantic-only match eligible. The old
+                                    -- 0.90 / 2.40 ceiling made it impossible to reach the
+                                    -- default 50 threshold without a lexical match.
+                                    THEN GREATEST(
+                                        ranked.base_rank_score / 2.40,
+                                        (ranked.vector_score - 0.50) / 0.50)
                                     ELSE ranked.relation_rank_score / 7.60
                                 END,
                                 0),

@@ -4,56 +4,17 @@
 @inject SlogsAuthState AuthState
 @inject NavigationManager Navigation
 
-<PageTitle>공개 로그</PageTitle>
-<SeoHead Title="공개 로그 | slogs"
-         Description="slogs의 공개 로그를 시간, 반응, 갱신 목록으로 검색합니다."
-         CanonicalPath="/post"
-         NoIndex="@(!string.IsNullOrWhiteSpace(Query))"
+<PageTitle>@(Ui["공개 글"])</PageTitle>
+<SeoHead Title="@(Ui["공개 글"] + " | slogs")"
+         Description="@(Ui["slogs의 공개 글을 시간, 반응, 갱신 목록으로 검색합니다."])"
+         CanonicalPath="@CanonicalPath"
+         NoIndex="@(!string.IsNullOrWhiteSpace(Query) || IsMissingPage)"
          JsonLd="@GetJsonLd()" />
 
-<h1 class="text-2xl font-bold text-slate-900">공개 로그</h1>
-<p class="mb-3 text-sm text-slate-500">사람과 AI가 남긴 공개 로그를 시간, 반응, 갱신 목록으로 따라갑니다.</p>
+<CollectionHeader Title="@(Ui["공개 글"])" CountText="@(Ui.Format("글 {0:N0}개", totalCount))"
+                  Path="/post" Query="@Query" Sort="@normalizedSort"
+                  SearchLabel="@(Ui["검색어, #태그, @슬로거"])" />
 
-<div class="mb-4">
-    <div class="flex flex-wrap gap-2">
-        <input class="min-w-0 flex-1 rounded-full border border-slate-300 bg-white px-3 py-2 text-sm outline-none transition focus:border-slate-900"
-               value="@searchText"
-               @oninput="HandleSearchInputChanged"
-               @onkeydown="HandleSearchKeyDown"
-               placeholder="검색어, #태그, @@@@슬로거"
-               aria-label="공개 로그 검색어 입력" />
-        <a class="rounded-full border border-slate-300 bg-slate-900 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-700"
-           href="@GetSearchResultHref()">
-            검색
-        </a>
-        @if (!string.IsNullOrWhiteSpace(Query))
-        {
-            <a class="rounded-full border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-               href="@GetPostQueryQuery(sort: Sort)">
-                검색 초기화
-            </a>
-        }
-    </div>
-    <p class="mt-2 text-xs text-slate-500">예: design, #ux, @@mina</p>
-</div>
-
-<div class="mb-3 flex flex-wrap gap-2">
-    <a class="@GetSortChipClass(null)" href="@GetSortQuery(null)">새 로그</a>
-    <a class="@GetSortChipClass("popular")" href='@GetSortQuery("popular")'>반응순</a>
-    <a class="@GetSortChipClass("updated")" href='@GetSortQuery("updated")'>갱신 목록</a>
-</div>
-
-<section class="slogs-home-flowline mb-4" aria-label="공개 로그 목록 정보">
-    <div class="min-w-0">
-        <p class="text-xs font-bold text-slate-500">현재 공개 목록</p>
-        <h2 class="text-lg font-bold text-slate-950">@GetFlowStatusTitle()</h2>
-        <p class="mt-1 text-sm text-slate-600">@GetFlowStatusDescription()</p>
-    </div>
-    <div class="slogs-home-flowline__signals" aria-label="공개 목록 정보">
-        <span>@FormatPublicLogNodeCount(allPosts.Count)</span>
-        <span>@GetFlowScopeLabel()</span>
-    </div>
-</section>
 @if (!string.IsNullOrWhiteSpace(actionMessage))
 {
     <p class="mb-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800">@actionMessage</p>
@@ -62,7 +23,7 @@
 <section class="slogs-post-list-grid grid grid-cols-1 gap-3 md:grid-cols-2">
     @if (!posts.Any())
     {
-        <p class="slogs-post-list-empty rounded-2xl border border-slate-200 bg-white p-4 text-slate-500">@GetEmptyStateText()</p>
+        <p class="slogs-post-list-empty rounded-2xl border border-slate-200 bg-white p-4 text-slate-500">@(string.IsNullOrWhiteSpace(Query) ? Ui["아직 공개 글이 없습니다."] : Ui.Format("\"{0}\"에 해당하는 글이 없습니다.", Query.Trim()))</p>
     }
     else
     {
@@ -84,30 +45,49 @@
     }
 </section>
 
-<InfiniteScrollSentinel Visible="@(posts.Count > 0)"
-                        HasMore="@HasMorePosts"
-                        IsLoading="@isLoadingMorePosts"
-                        OnLoadMore="LoadMorePostsAsync"
-                        ShowDoneText="@(allPosts.Count > PageSize)"
-                        DoneText="모든 공개 로그를 불러왔습니다." />
+@if (PageNumber == 1)
+{
+    <InfiniteScrollSentinel Visible="@(posts.Count > 0)"
+                            HasMore="@HasMorePosts"
+                            IsLoading="@isLoadingMorePosts"
+                            OnLoadMore="LoadMorePostsAsync"
+                            ShowDoneText="@(totalCount > PageSize)"
+                            DoneText="@(Ui["모든 공개 글을 불러왔습니다."])" />
+}
+@if (!IsMissingPage && totalPages > 1)
+{
+    <nav class="mt-4 flex justify-center gap-4" aria-label="@(Ui["공개 글 목록 정보"])">
+        @if (PageNumber > 1)
+        {
+            <a class="underline" href="@GetPageUrl(PageNumber - 1)">@(Ui["이전"])</a>
+        }
+        @if (PageNumber < totalPages)
+        {
+            <a class="underline" href="@GetPageUrl(PageNumber + 1)">@(Ui["다음"])</a>
+        }
+    </nav>
+}
 
 @code {
     private const int PageSize = 6;
 
     [SupplyParameterFromQuery(Name = "sort")] public string? Sort { get; set; }
     [SupplyParameterFromQuery(Name = "q")] public string? Query { get; set; }
+    [SupplyParameterFromQuery(Name = "page")] public string? Page { get; set; }
 
     private IReadOnlyList<BlogPost> posts = Array.Empty<BlogPost>();
     private IReadOnlyList<BlogPost> allPosts = Array.Empty<BlogPost>();
+    private int totalCount;
     private int totalPages;
     private string actionMessage = string.Empty;
     private HashSet<string> pendingLikeSlugs = [];
     private HashSet<string> pendingBookmarkSlugs = [];
-    private string searchText = string.Empty;
     private string? normalizedSort;
     private bool isLoadingMorePosts;
-    private string currentStateKey = string.Empty;
-    private bool HasMorePosts => posts.Count < allPosts.Count;
+    private bool HasMorePosts => posts.Count < totalCount;
+    private int PageNumber => ListQueryUrlBuilder.ParsePage(Page);
+    private bool IsMissingPage => PageNumber > Math.Max(1, totalPages);
+    private string CanonicalPath => ListQueryUrlBuilder.Build("/post", null, null, PageNumber, totalPages);
 
     [PersistentState]
     public ListPageState<BlogPost>? PrerenderedState { get; set; }
@@ -117,9 +97,8 @@
 
     protected override async Task OnParametersSetAsync()
     {
-        searchText = Query ?? string.Empty;
         normalizedSort = ListQueryUrlBuilder.NormalizeSortValue(Sort, "latest", "popular", "updated");
-        currentStateKey = PageStateKeyBuilder.FromNavigation(Navigation);
+        var currentStateKey = PageStateKeyBuilder.FromNavigation(Navigation);
         var restoredPrerenderedState = TryRestorePrerenderedState(currentStateKey);
 
         await AuthState.EnsureInitializedAsync();
@@ -130,7 +109,10 @@
         }
 
         await LoadPostsAsync();
-        CapturePrerenderedState(currentStateKey);
+        if (!RendererInfo.IsInteractive)
+        {
+            CapturePrerenderedState(currentStateKey);
+        }
     }
 
     private async Task LoadPostsAsync(int minimumVisibleCount = PageSize)
@@ -146,138 +128,66 @@
             _ => basePosts.OrderByDescending(x => x.PublishedAt).ToList()
         };
 
-        totalPages = allPosts.Count == 0 ? 0 : (int)Math.Ceiling(allPosts.Count / (double)PageSize);
-        posts = allPosts.Take(Math.Min(allPosts.Count, Math.Max(PageSize, minimumVisibleCount))).ToList();
+        totalCount = allPosts.Count;
+        totalPages = totalCount == 0 ? 0 : (int)Math.Ceiling(totalCount / (double)PageSize);
+        posts = IsMissingPage
+            ? []
+            : PageNumber == 1
+                ? allPosts.Take(Math.Max(PageSize, minimumVisibleCount)).ToList()
+                : allPosts.Skip((PageNumber - 1) * PageSize).Take(PageSize).ToList();
+        if (IsMissingPage)
+        {
+            Navigation.NotFound();
+        }
         isLoadingMorePosts = false;
         actionMessage = string.Empty;
     }
 
-    private Task LoadMorePostsAsync()
+    private async Task LoadMorePostsAsync()
     {
         if (isLoadingMorePosts || !HasMorePosts)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         isLoadingMorePosts = true;
         try
         {
-            posts = allPosts.Take(Math.Min(allPosts.Count, posts.Count + PageSize)).ToList();
-            CapturePrerenderedState(currentStateKey);
+            var nextCount = posts.Count + PageSize;
+            if (allPosts.Count < totalCount)
+            {
+                await LoadPostsAsync(nextCount);
+                return;
+            }
+            posts = allPosts.Take(nextCount).ToList();
         }
         finally
         {
             isLoadingMorePosts = false;
         }
-
-        return Task.CompletedTask;
     }
 
-    private string GetSortQuery(string? sort)
-    {
-        if (string.IsNullOrWhiteSpace(sort))
-        {
-            return GetPostQueryQuery();
-        }
+    private string GetPageUrl(int page) => ListQueryUrlBuilder.Build("/post", normalizedSort, Query, page, totalPages);
 
-        return GetPostQueryQuery(sort);
-    }
+    private string GetPostUrl(BlogPost post)
+        => PostNavigationUrlBuilder.BuildPostUrl(post, PostNavigationUrlBuilder.PublicListMenuContext(CurrentUser));
 
-    private string GetSortChipClass(string? sort)
-    {
-        var target = (sort ?? string.Empty).Trim().ToLowerInvariant();
-        var current = string.IsNullOrWhiteSpace(normalizedSort) ? "latest" : normalizedSort!;
-        var isActive = (target == "latest" ? string.IsNullOrWhiteSpace(current) || current == "latest" : current == target);
-
-        return isActive
-            ? "rounded-full bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white"
-            : "rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100";
-    }
-
-    private string GetSearchResultHref()
-    {
-        var normalizedSearch = searchText.Trim();
-        return GetPostQueryQuery(sort: normalizedSort, query: normalizedSearch);
-    }
-
-    private string GetEmptyStateText()
-    {
-        if (string.IsNullOrWhiteSpace(Query))
-        {
-            return "아직 공개 로그가 없습니다.";
-        }
-
-        return $"\"{Query}\" 의미 검색으로 이어진 공개 로그가 없습니다.";
-    }
-
-    private string GetFlowStatusTitle()
-    {
-        return string.IsNullOrWhiteSpace(Query)
-            ? "공개 로그"
-            : $"\"{Query.Trim()}\" 의미 검색 목록";
-    }
-
-    private string GetFlowStatusDescription()
-    {
-        return string.IsNullOrWhiteSpace(Query)
-            ? "시간, 반응, 갱신 기준으로 이어진 공개 로그를 따라갑니다."
-            : $"\"{Query.Trim()}\" 태그와 이어지는 공개 로그를 검색합니다.";
-    }
-
-    private string GetFlowScopeLabel()
-    {
-        return normalizedSort switch
-        {
-            "popular" => "반응 목록",
-            "updated" => "갱신 목록",
-            _ => "시간 목록"
-        };
-    }
-
-    private static string FormatPublicLogNodeCount(int count)
-        => $"{count:N0}개 공개 로그";
-
-    private void HandleSearchInputChanged(ChangeEventArgs e)
-    {
-        searchText = e?.Value?.ToString() ?? string.Empty;
-    }
-
-    private void HandleSearchKeyDown(KeyboardEventArgs e)
-    {
-        if (string.Equals(e.Key, "Enter", StringComparison.OrdinalIgnoreCase))
-        {
-            Navigation.NavigateTo(GetSearchResultHref());
-        }
-    }
-
-    private string GetPostQueryQuery(string? sort = null, string? query = null, int? page = null)
-    {
-        var normalizedQuery = query ?? Query;
-        var normalizedSortValue = ListQueryUrlBuilder.NormalizeSortValue(sort, "latest", "popular", "updated") ?? normalizedSort;
-        var normalizedPage = page ?? 1;
-
-        return ListQueryUrlBuilder.Build("/post", normalizedSortValue, normalizedQuery, normalizedPage, totalPages);
-    }
-
-    private static string GetPostUrl(BlogPost post)
-        => PostNavigationUrlBuilder.BuildPostUrl(post, PostNavigationUrlBuilder.GlobalMenuContext);
-
-    private static string GetPostCommentsUrl(BlogPost post)
-        => PostNavigationUrlBuilder.BuildCommentsUrl(post, PostNavigationUrlBuilder.GlobalMenuContext);
+    private string GetPostCommentsUrl(BlogPost post)
+        => PostNavigationUrlBuilder.BuildCommentsUrl(post, PostNavigationUrlBuilder.PublicListMenuContext(CurrentUser));
 
     private bool IsPostBusy(string slug, HashSet<string> busySet) => busySet.Contains(slug);
 
     private static bool IsPriorityCardImage(int index) => index < 2;
 
     private string? GetJsonLd()
-        => !string.IsNullOrWhiteSpace(Query)
+        => !string.IsNullOrWhiteSpace(Query) || IsMissingPage
             ? null
             : SeoMetadata.PublicLogCollectionJsonLd(
                 Navigation.BaseUri,
-                "/post",
-                "slogs 공개 로그",
-                "slogs의 공개 로그를 시간, 반응, 갱신 목록으로 검색합니다.",
-                allPosts);
+                CanonicalPath,
+                "slogs 공개 글",
+                Ui["slogs의 공개 글을 시간, 반응, 갱신 목록으로 검색합니다."],
+                posts);
 
     private async Task ToggleLikeAsync(string slug)
     {
@@ -294,19 +204,16 @@
 
         pendingLikeSlugs.Add(slug);
         actionMessage = string.Empty;
-        StateHasChanged();
 
         try
         {
             await ApiClient.ToggleLikeAsync(slug, CurrentUserName);
             await LoadPostsAsync(Math.Max(posts.Count, PageSize));
-            CapturePrerenderedState(currentStateKey);
         }
         finally
         {
             pendingLikeSlugs.Remove(slug);
             actionMessage = string.Empty;
-            StateHasChanged();
         }
     }
 
@@ -325,19 +232,16 @@
 
         pendingBookmarkSlugs.Add(slug);
         actionMessage = string.Empty;
-        StateHasChanged();
 
         try
         {
             await ApiClient.ToggleBookmarkAsync(slug, CurrentUserName);
             await LoadPostsAsync(Math.Max(posts.Count, PageSize));
-            CapturePrerenderedState(currentStateKey);
         }
         finally
         {
             pendingBookmarkSlugs.Remove(slug);
             actionMessage = string.Empty;
-            StateHasChanged();
         }
     }
 
@@ -364,26 +268,27 @@
         }
 
         posts = PrerenderedState.Items;
-        allPosts = PrerenderedState.AllItems;
+        allPosts = posts;
+        totalCount = PrerenderedState.TotalCount;
         totalPages = PrerenderedState.TotalPages;
         normalizedSort = PrerenderedState.NormalizedSort;
         actionMessage = PrerenderedState.Message ?? string.Empty;
         isLoadingMorePosts = false;
+        PrerenderedState = null;
         return true;
     }
 
     private void CapturePrerenderedState(string stateKey)
     {
-        PrerenderedState = new ListPageState<BlogPost>
+        PrerenderedState = PageSnapshot.ForPrerender(new ListPageState<BlogPost>
         {
             StateKey = stateKey,
-            Items = posts.ToList(),
-            AllItems = allPosts.ToList(),
-            TotalCount = allPosts.Count,
+            Items = posts.Select(PostListSnapshot.Create).ToList(),
+            TotalCount = totalCount,
             TotalPages = totalPages,
             NormalizedSort = normalizedSort,
             Message = actionMessage
-        };
+        }, SlogsJsonSerializerContext.Default.ListPageStateBlogPost);
     }
 }
 

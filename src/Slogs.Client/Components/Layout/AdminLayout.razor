@@ -1,0 +1,74 @@
+@inherits LayoutComponentBase
+@inject SlogsAuthState Auth
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+@if (Auth.CurrentUser?.IsAdmin == true)
+{
+    var location = new Uri(Navigation.Uri);
+    var active = AdminDestinations.Active(location);
+    <div class="slogs-admin-shell">
+        <header class="slogs-admin-bar">
+            <div class="slogs-admin-bar-inner">
+                <a class="slogs-admin-brand" href="@AdminDestinations.Home"><span class="slogs-mark" aria-hidden="true"></span>@Ui["Slogs 관리"]</a>
+                <div class="slogs-admin-bar-actions">
+                    <a href="@SlogsSite.ForumHome(location)" data-enhance-nav="false" @onclick:preventDefault
+                       @onclick="() => OpenPublic(SlogsSite.ForumHome(location))">@Ui["포럼"]</a>
+                    <a href="@SlogsSite.SpaceHome(location)" data-enhance-nav="false" @onclick:preventDefault
+                       @onclick="() => OpenPublic(SlogsSite.SpaceHome(location))">@Ui["슬로그"]</a>
+                    <AdminAccountSwitch Exit="true" ButtonClass="slogs-admin-exit" />
+                </div>
+            </div>
+        </header>
+        <div class="slogs-admin-workspace">
+            <aside class="slogs-admin-sidebar">
+                <AdminNavigation Active="@active" />
+            </aside>
+            <details class="slogs-admin-drawer" @key="Navigation.Uri">
+                <summary>@Ui["관리 메뉴"] <span aria-hidden="true"></span></summary>
+                <AdminNavigation Active="@active" />
+            </details>
+            <main class="slogs-admin-content" id="main-content">
+                @Body
+            </main>
+        </div>
+    </div>
+}
+else
+{
+    <LayoutView Layout="typeof(MainLayout)">
+        <h1 class="sr-only">@Ui["접근 제한"]</h1>
+        @if (Auth.CurrentUser is null)
+        {
+            <p class="forum-message">
+                @Ui["관리자 화면을 열려면 먼저 로그인해 주세요."]
+                <a class="underline" href="@LoginHref">@Ui["로그인"]</a>
+            </p>
+        }
+        else
+        {
+            <p class="forum-message">@Ui["관리자 권한이 필요합니다."]</p>
+        }
+    </LayoutView>
+}
+
+@code {
+    [CascadingParameter] private UiText Ui { get; set; } = UiText.Default;
+    private string LoginHref => "/login?returnUrl=" + Uri.EscapeDataString(new Uri(Navigation.Uri).PathAndQuery);
+    private void OpenPublic(string path) => Navigation.NavigateTo(path, forceLoad: true);
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && Auth.CurrentUser?.IsAdmin == true)
+        {
+            try
+            {
+                await JS.InvokeVoidAsync("slogsInteractivity.markReady");
+            }
+            catch (JSException ex)
+            {
+                throw new InvalidOperationException("Could not initialize the admin screen.", ex);
+            }
+        }
+    }
+}

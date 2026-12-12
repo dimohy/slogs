@@ -37,7 +37,9 @@ public sealed class SlogsUnknownProgressEvidenceTests
         Assert.Null(report.Axes[1].Completed);
         Assert.Null(report.Axes[1].AuthoritativeCompleted);
         Assert.Null(report.Overall!.Percentage);
-        Assert.Contains("미확인/미확인", report.RenderedReportText);
+        Assert.Contains("아직 계산할 수 없습니다", report.RenderedReportText);
+        Assert.Contains("Current counts are not available.", report.RenderedReportText);
+        Assert.DoesNotContain("미확인/미확인", report.RenderedReportText);
     }
 
     [Fact]

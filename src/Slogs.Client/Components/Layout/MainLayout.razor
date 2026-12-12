@@ -5,96 +5,93 @@
 @inject IJSRuntime JS
 @inherits LayoutComponentBase
 
-<div class="min-h-screen bg-slate-100">
-    <header class="slogs-app-header sticky top-0 z-20 border-b border-slate-200 bg-white bg-opacity-90 backdrop-blur-md" data-slogs-mobile-header>
+<div class="min-h-screen bg-slate-100 @(IsForumView ? "slogs-forum-shell" : "slogs-space-shell")">
+    <header class="slogs-app-header sticky top-0 z-20 border-b border-slate-200 bg-white bg-opacity-90 backdrop-blur-md">
         <div class="slogs-reconnect-slot">
             <ReconnectModal />
         </div>
 
         <div class="slogs-app-header__inner mx-auto w-full px-4 py-3">
-            <a class="slogs-brand" href="/" aria-label="slogs 지식 로그 홈">
-                <img class="slogs-brand__icon" src="@Assets["favicon.svg"]" alt="" width="32" height="32" />
-                <span class="slogs-brand__text">
-                    <span class="slogs-brand__wordmark">slogs</span>
-                    <span class="slogs-brand__tagline">사람과 AI가 이어 쓰는 지식 로그</span>
-                </span>
-            </a>
+            <SlogsServiceNav ForumActive="@IsForumView" />
 
             <div class="slogs-header-tools">
+                @if (!IsForumListing)
+                {
                 <div class="slogs-header-recall flex min-w-0 items-center gap-1.5 border border-slate-200 bg-white px-2 py-1.5">
                     <input class="min-w-0 flex-1 border-0 bg-transparent text-sm text-slate-700 outline-none"
-                           @bind="searchTerm" @bind:event="oninput" placeholder="검색"
-                           aria-label="전역 검색어 입력"
+                           @bind="searchTerm" @bind:event="oninput" placeholder="@SearchLabel"
+                           aria-label="@SearchLabel"
                            @onkeydown="HandleSearchKeyDown" />
                     <button class="slogs-header-recall__button"
                             type="button"
-                            title="검색"
-                            aria-label="검색"
+                            title="@(Ui["검색"])"
+                            aria-label="@(Ui["검색"])"
                             @onclick="GoSearch">
                         <SlogsIcon Name="search" Class="h-4 w-4" />
                     </button>
                 </div>
+                }
 
-                <nav class="slogs-header-actions flex items-center gap-2" aria-label="지식 로그 도구">
+                <nav class="slogs-header-actions flex items-center gap-2" aria-label="@(Ui["사용자 메뉴"])">
+                    <ServiceLanguagePicker />
+                    <ThemeSwitcher Class="slogs-header-theme" GroupName="slogs-theme" Theme="@theme" ThemeChanged="ApplyThemeAsync" />
                     @if (CurrentUser is null)
                     {
-                        <a class="rounded-full bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800"
-                           href="@GetLoginHref()">로그인</a>
+                        <a class="slogs-header-login rounded-full bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800"
+                           href="@GetLoginHref()" aria-label="@(Ui["로그인"])" title="@(Ui["로그인"])">
+                            <span class="slogs-header-account-label">@(Ui["로그인"])</span>
+                            <SlogsIcon Name="user" Class="slogs-header-account-icon h-5 w-5" />
+                        </a>
                     }
                     else
                     {
-                        <a class="slogs-header-auth-shortcut rounded-full border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
-                           href="/me">내 지식 로그</a>
-                        <a class="slogs-header-auth-shortcut rounded-full border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
-                           href="/write">로그 남기기</a>
+                        @if (!IsForumView)
+                        {
+                            <a class="slogs-header-auth-shortcut rounded-full border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+                               href="/me">@(Ui["내 글"])</a>
+                            <a class="slogs-header-auth-shortcut rounded-full border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-800 transition hover:bg-slate-100"
+                               href="/write">@(Ui["글쓰기"])</a>
+                        }
                         <details class="slogs-account-menu relative">
-                            <summary class="list-none rounded-full border border-slate-200 bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200">
-                                @CurrentUser.DisplayName
+                            <summary class="list-none rounded-full border border-slate-200 bg-slate-100 px-3 py-1.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-200"
+                                     aria-label="@(Ui["사용자 메뉴"] + " · " + CurrentUser.DisplayName)" title="@CurrentUser.DisplayName">
+                                <span class="slogs-header-account-label">@CurrentUser.DisplayName</span>
+                                <SlogsIcon Name="user" Class="slogs-header-account-icon h-5 w-5" />
                             </summary>
                             <div class="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-sm shadow-lg"
                                  role="menu">
-                                @if (CurrentUser.IsAdminMode)
+                                @if (!IsForumView)
                                 {
-                                    <div class="border-b border-slate-100 px-4 py-2 text-xs leading-5 text-slate-500">
-                                        <span class="block font-bold text-slate-800">운영 모드</span>
-                                        <span class="block">@($"시작 슬로거 @{CurrentUser.AdminModeSourceUserName}")</span>
-                                    </div>
+                                    <a class="block px-4 py-2 font-semibold text-slate-800 transition hover:bg-slate-100"
+                                       href="@GetCurrentUserPath()"
+                                       role="menuitem"
+                                       @onclick="CloseAccountMenuAsync">@(Ui["내 슬로그"])</a>
                                 }
-                                <a class="block px-4 py-2 font-semibold text-slate-800 transition hover:bg-slate-100"
-                                   href="@GetCurrentUserPath()"
-                                   role="menuitem"
-                                   @onclick="CloseAccountMenuAsync">@GetCurrentUserMenuText()</a>
-                                @if (CurrentUser.CanSwitchToAdminMode)
+                                @if (CurrentUser.IsAdmin)
                                 {
-                                    <button class="block w-full px-4 py-2 text-left text-slate-700 transition hover:bg-slate-100"
-                                            type="button"
-                                            role="menuitem"
-                                            @onclick="EnterAdminMode">운영으로 전환</button>
-                                }
-                                @if (CurrentUser.CanExitAdminMode)
-                                {
-                                    <button class="block w-full px-4 py-2 text-left text-slate-700 transition hover:bg-slate-100"
-                                            type="button"
-                                            role="menuitem"
-                                            @onclick="ExitAdminMode">슬로거로 돌아가기</button>
+                                    <a class="block px-4 py-2 font-semibold text-slate-800 transition hover:bg-slate-100"
+                                       href="@AdminDestinations.Home" role="menuitem" data-enhance-nav="false"
+                                       @onclick:preventDefault @onclick="OpenAdministration">@(Ui["관리 홈"])</a>
+                                    <AdminAccountSwitch Exit="true" ButtonClass="block w-full px-4 py-2 text-left text-slate-700 transition hover:bg-slate-100" Role="menuitem" />
                                 }
                                 <a class="block px-4 py-2 text-slate-700 transition hover:bg-slate-100"
                                    href="/me/settings"
                                    role="menuitem"
-                                   @onclick="CloseAccountMenuAsync">설정</a>
+                                   @onclick="CloseAccountMenuAsync">@(Ui["설정"])</a>
                                 <button class="block w-full px-4 py-2 text-left text-slate-700 transition hover:bg-slate-100"
                                         type="button"
                                         role="menuitem"
-                                        @onclick="Logout">로그아웃</button>
+                                        @onclick="Logout">@(Ui["로그아웃"])</button>
                             </div>
                         </details>
                     }
                     <button class="slogs-mobile-menu-toggle rounded-full border border-slate-300 bg-white p-2 text-slate-800 transition hover:bg-slate-100"
                             type="button"
-                            title="메뉴"
-                            aria-label="지식 로그 메뉴 열기"
+                            title="@(Ui["메뉴"])"
+                            aria-label="@($"{ServiceMenuTitle} 열기")"
                             aria-controls="slogs-mobile-menu"
                             aria-expanded="@isMobileMenuOpen"
+                            @ref="mobileToggle"
                             @onclick="ToggleMobileMenu">
                         <SlogsIcon Name="menu" Class="h-5 w-5" />
                     </button>
@@ -105,50 +102,99 @@
 
     <button class="@GetMobileMenuBackdropClass()"
             type="button"
-            aria-label="지식 로그 메뉴 닫기"
+            aria-label="@(Ui["메뉴 닫기"])"
             tabindex="-1"
-            @onclick="CloseMobileMenu"></button>
+            @onclick="DismissMobileMenuAsync"></button>
     <aside id="slogs-mobile-menu"
            class="@GetMobileMenuClass()"
            role="dialog"
            aria-modal="true"
-           aria-label="지식 로그 메뉴"
+           aria-label="@ServiceMenuTitle"
+           inert="@(!isMobileMenuOpen)"
+           @onkeydown="HandleMobileMenuKeyAsync"
            aria-hidden="@(!isMobileMenuOpen)">
         <div class="slogs-mobile-menu-panel">
             <div class="mb-4 flex items-center justify-between gap-3">
-                <span class="text-base font-bold text-slate-900">메뉴</span>
+                <span class="text-base font-bold text-slate-900">@ServiceMenuTitle</span>
                 <button class="rounded-full border border-slate-300 bg-white p-2 text-slate-800 transition hover:bg-slate-100"
                         type="button"
-                        title="메뉴 닫기"
-                        aria-label="지식 로그 메뉴 닫기"
-                        @onclick="CloseMobileMenu">
+                        title="@(Ui["메뉴 닫기"])"
+                        aria-label="@(Ui["메뉴 닫기"])"
+                        @ref="mobileClose"
+                        @onclick="DismissMobileMenuAsync">
                     <SlogsIcon Name="x" Class="h-5 w-5" />
                 </button>
             </div>
-            <NavMenu OnNavigate="CloseMobileMenu" />
+            @if (isMobileMenuOpen)
+            {
+                <div class="slogs-drawer-theme">
+                    <span class="text-sm font-semibold">@(Ui["화면 테마"])</span>
+                    <ThemeSwitcher GroupName="slogs-drawer-theme" Theme="@theme" ThemeChanged="ApplyThemeAsync" />
+                </div>
+                if (IsForumView)
+                {
+                    <ForumNavMenu User="CurrentUser" ActivePath="@CurrentLocation.AbsolutePath" OnNavigate="CloseMobileMenu" />
+                }
+                else
+                {
+                    <NavMenu OnNavigate="CloseMobileMenu" />
+                }
+            }
         </div>
     </aside>
 
     <div class="@GetPageShellClass()">
+        @if (IsForumView)
+        {
+            <aside class="slogs-desktop-sidebar forum-service-sidebar">
+                <ForumNavMenu User="CurrentUser" ActivePath="@CurrentLocation.AbsolutePath" />
+            </aside>
+        }
+        else if (!IsSpaceDiscovery)
+        {
         <aside class="slogs-desktop-sidebar lg:sticky lg:top-24 lg:self-start lg:col-span-4 xl:col-span-3">
             <NavMenu />
         </aside>
+        }
 
-        <main class="slogs-page-main min-w-0 lg:col-span-8 xl:col-span-9">
+        <main class="slogs-page-main min-w-0 @(IsForumView ? "forum-service-main" : IsSpaceDiscovery ? "slogs-wide-main" : "lg:col-span-8 xl:col-span-9")">
             @Body
         </main>
     </div>
 </div>
 
 <div id="blazor-error-ui" data-nosnippet>
-    지식 로그 연결이 잠시 끊겼습니다.
-    <a href="." class="reload">다시 연결</a>
-    <span class="dismiss" title="알림 닫기" aria-label="알림 닫기">×</span>
+    @(Ui["서버 연결이 잠시 끊겼습니다."])
+    <a href="." class="reload">@(Ui["다시 연결"])</a>
+    <span class="dismiss" title="@(Ui["알림 닫기"])" aria-label="@(Ui["알림 닫기"])">×</span>
 </div>
 
 @code {
+    [CascadingParameter]
+    private UiText Ui { get; set; } = UiText.Default;
+
     private string searchTerm = string.Empty;
     private bool isMobileMenuOpen;
+    private string theme = "system";
+    private bool focusMobileMenu;
+    private ElementReference mobileToggle;
+    private ElementReference mobileClose;
+
+    private Uri CurrentLocation => new(Navigation.Uri);
+    private bool IsForumView => SlogsSite.IsForumView(CurrentLocation);
+    private bool IsForumListing => IsForumView && (CurrentLocation.AbsolutePath.TrimEnd('/') is "" or "/forum"
+        || CurrentLocation.AbsolutePath.StartsWith("/forum/b/", StringComparison.OrdinalIgnoreCase));
+    private string ServiceMenuTitle => IsForumView ? Ui["포럼 메뉴"] : Ui["슬로그 메뉴"];
+    private string SearchLabel => IsForumView ? Ui["포럼 전체 검색"] : Ui["슬로그 글 검색"];
+
+    private bool IsSpaceDiscovery
+    {
+        get
+        {
+            var path = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/');
+            return !IsForumView && path is "" or "/space" or "/recent" or "/trending" or "/recommended" or "/feed";
+        }
+    }
 
     private AuthUser? CurrentUser => AuthState.CurrentUser;
 
@@ -162,14 +208,20 @@
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {
-        if (!firstRender)
-        {
-            return;
-        }
-
         try
         {
-            await JS.InvokeVoidAsync("slogsInteractivity.markReady");
+            if (firstRender)
+            {
+                await JS.InvokeVoidAsync("slogsInteractivity.markReady");
+                theme = await JS.InvokeAsync<string>("slogsTheme.get");
+                StateHasChanged();
+            }
+
+            if (focusMobileMenu && isMobileMenuOpen)
+            {
+                focusMobileMenu = false;
+                await mobileClose.FocusAsync(preventScroll: true);
+            }
         }
         catch (JSDisconnectedException)
         {
@@ -178,6 +230,19 @@
         catch (InvalidOperationException)
         {
             // Static rendering can run before browser JS interop is available.
+        }
+    }
+
+    private async Task ApplyThemeAsync(string value)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync("slogsTheme.set", value);
+            theme = value;
+        }
+        catch (JSDisconnectedException)
+        {
+            // The page closed while applying the theme.
         }
     }
 
@@ -202,11 +267,22 @@
     private void ToggleMobileMenu()
     {
         isMobileMenuOpen = !isMobileMenuOpen;
+        focusMobileMenu = isMobileMenuOpen;
     }
 
     private void CloseMobileMenu()
     {
         isMobileMenuOpen = false;
+        focusMobileMenu = false;
+    }
+
+    private Task HandleMobileMenuKeyAsync(KeyboardEventArgs e)
+        => e.Key == "Escape" ? DismissMobileMenuAsync() : Task.CompletedTask;
+
+    private async Task DismissMobileMenuAsync()
+    {
+        CloseMobileMenu();
+        await mobileToggle.FocusAsync(preventScroll: true);
     }
 
     private string GetMobileMenuBackdropClass()
@@ -220,7 +296,7 @@
             : "slogs-mobile-menu-drawer";
 
     private string GetPageShellClass()
-        => IsFocusedReadingPage()
+        => IsForumView || IsSpaceDiscovery || IsFocusedReadingPage()
             ? "slogs-page-shell slogs-page-shell--reading mx-auto grid w-full grid-cols-1 gap-4 px-4 py-4 lg:grid-cols-12"
             : "slogs-page-shell slogs-page-shell--wide mx-auto grid w-full grid-cols-1 gap-4 px-4 py-4 lg:grid-cols-12";
 
@@ -238,33 +314,21 @@
 
     private async Task Logout()
     {
-        await CloseAccountMenuAsync();
-        await JS.InvokeAsync<AuthApiResult>("slogsAuthApi.logout");
-        await AuthState.LogoutAsync();
-        Navigation.NavigateTo("/", forceLoad: true);
-    }
-
-    private async Task EnterAdminMode()
-    {
-        await CloseAccountMenuAsync();
-        var result = await JS.InvokeAsync<AuthApiResult>("slogsAuthApi.enterAdminMode");
-        if (result.Ok)
+        try
         {
-            await AuthState.RefreshAsync();
-            Navigation.NavigateTo(GetCurrentPathWithQuery(), forceLoad: true);
+            await CloseAccountMenuAsync();
+            await JS.InvokeAsync<AuthApiResult>("slogsAuthApi.logout");
+            await AuthState.LogoutAsync();
+            Navigation.NavigateTo("/", forceLoad: true);
+
+        }
+        catch (JSException ex)
+        {
+            throw new InvalidOperationException("Browser operation failed: Logout.", ex);
         }
     }
 
-    private async Task ExitAdminMode()
-    {
-        await CloseAccountMenuAsync();
-        var result = await JS.InvokeAsync<AuthApiResult>("slogsAuthApi.exitAdminMode");
-        if (result.Ok)
-        {
-            await AuthState.RefreshAsync();
-            Navigation.NavigateTo(GetCurrentPathWithQuery(), forceLoad: true);
-        }
-    }
+    private void OpenAdministration() => Navigation.NavigateTo(AdminDestinations.Home, forceLoad: true);
 
     private async Task CloseAccountMenuAsync()
     {
@@ -287,13 +351,6 @@
         return CurrentUser is null
             ? "/"
             : $"/@{Uri.EscapeDataString(CurrentUser.UserName)}";
-    }
-
-    private string GetCurrentUserMenuText()
-    {
-        return CurrentUser is null
-            ? "@"
-            : $"@{CurrentUser.UserName} 홈";
     }
 
     private string GetLoginHref()
@@ -410,13 +467,20 @@
 
     private void GoSearch()
     {
-        if (string.IsNullOrWhiteSpace(searchTerm))
+        if (IsForumView)
         {
-            Navigation.NavigateTo("/");
+            var term = searchTerm.Trim();
+            Navigation.NavigateTo(term.Length == 0 ? "/forum" : $"/forum?q={Uri.EscapeDataString(term)}");
             return;
         }
 
-        Navigation.NavigateTo(ParseSearchDestination(searchTerm.Trim()));
+        if (string.IsNullOrWhiteSpace(searchTerm))
+        {
+            Navigation.NavigateTo(SlogsSite.SpaceHome(new Uri(Navigation.BaseUri)));
+            return;
+        }
+
+        Navigation.NavigateTo(SlogsSite.SpaceLink(new Uri(Navigation.BaseUri), ParseSearchDestination(searchTerm.Trim())));
     }
 
     private void HandleSearchKeyDown(KeyboardEventArgs e)
@@ -498,7 +562,7 @@
             return "/series";
         }
 
-        return $"/?q={Uri.EscapeDataString(trimmed)}";
+        return $"/recent?q={Uri.EscapeDataString(trimmed)}";
     }
 
     private static bool TryReadRecallPrefix(string value, IReadOnlyList<string> prefixes, out string remainder)

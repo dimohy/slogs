@@ -7,12 +7,38 @@ public sealed class EditorImageStorage(IWebHostEnvironment environment)
     public const long MaxImageBytes = 5 * 1024 * 1024;
     private const string UploadsPathPrefix = "/uploads/";
 
-    public async Task<EditorImageResponse> SaveAsync(
+    public Task<EditorImageResponse> SaveAsync(
         Stream imageStream,
         string fileName,
         string? contentType,
         long imageLength,
         CancellationToken cancellationToken = default)
+        => SaveCoreAsync(imageStream, fileName, contentType, imageLength, string.Empty, cancellationToken);
+
+    public Task<EditorImageResponse> SaveForumAsync(
+        Stream imageStream,
+        string fileName,
+        string? contentType,
+        long imageLength,
+        CancellationToken cancellationToken)
+        => SaveCoreAsync(imageStream, fileName, contentType, imageLength, "forum/", cancellationToken);
+
+    private async Task<EditorImageResponse> SaveCoreAsync(
+        Stream imageStream, string fileName, string? contentType, long imageLength,
+        string folder, CancellationToken cancellationToken)
+    {
+        var image = await ValidateAsync(imageStream, fileName, contentType, imageLength, cancellationToken);
+        var uploadRoot = Path.Combine(GetUploadRoot(), folder);
+        Directory.CreateDirectory(uploadRoot);
+        var baseName = SanitizeFileBaseName(Path.GetFileNameWithoutExtension(fileName));
+        var storedFileName = $"{DateTime.UtcNow:yyyyMMddHHmmssfff}-{baseName}-{Guid.NewGuid():N}{image.Extension}";
+        await File.WriteAllBytesAsync(Path.Combine(uploadRoot, storedFileName), image.Bytes, cancellationToken);
+        return new EditorImageResponse($"{UploadsPathPrefix}{folder}{storedFileName}",
+            string.IsNullOrWhiteSpace(baseName) ? "image" : baseName);
+    }
+
+    public static async Task<ValidatedEditorImage> ValidateAsync(
+        Stream imageStream, string fileName, string? contentType, long imageLength, CancellationToken cancellationToken)
     {
         var declaredExtension = GetDeclaredImageExtension(fileName, contentType);
         if (declaredExtension is null)
@@ -39,18 +65,8 @@ public sealed class EditorImageStorage(IWebHostEnvironment environment)
             throw new InvalidOperationException("이미지 데이터가 선언된 파일 형식과 일치하지 않거나 손상되었습니다.");
         }
 
-        var uploadRoot = GetUploadRoot();
-        Directory.CreateDirectory(uploadRoot);
-
-        var baseName = SanitizeFileBaseName(Path.GetFileNameWithoutExtension(fileName));
-        var storedFileName = $"{DateTime.UtcNow:yyyyMMddHHmmssfff}-{baseName}-{Guid.NewGuid():N}{actualExtension}";
-        var targetPath = Path.Combine(uploadRoot, storedFileName);
-
-        await File.WriteAllBytesAsync(targetPath, imageBytes, cancellationToken);
-
-        return new EditorImageResponse(
-            $"/uploads/{storedFileName}",
-            string.IsNullOrWhiteSpace(baseName) ? "image" : baseName);
+        var format = actualExtension == ".jpg" ? "jpeg" : actualExtension[1..];
+        return new(imageBytes, actualExtension, "image/" + format);
     }
 
     public Task<bool> DeleteUploadAsync(string url)

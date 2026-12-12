@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Serialization.Metadata;
+
 namespace Slogs.Data;
 
 public sealed record ApiErrorResponse(string Error);
@@ -370,7 +373,8 @@ public sealed record LlmWikiRememberRequest(
     string? Title,
     string? Tags,
     string? CategoryPath = null,
-    IReadOnlyList<LlmWikiRelationInput>? Relations = null);
+    IReadOnlyList<LlmWikiRelationInput>? Relations = null,
+    LlmWikiActivationProfile? Activation = null);
 
 public sealed record LlmWikiUpdateRequest(
     string Prompt,
@@ -378,7 +382,8 @@ public sealed record LlmWikiUpdateRequest(
     string? Title,
     string? Tags,
     string? CategoryPath = null,
-    IReadOnlyList<LlmWikiRelationInput>? Relations = null);
+    IReadOnlyList<LlmWikiRelationInput>? Relations = null,
+    LlmWikiActivationProfile? Activation = null);
 
 public sealed record LlmWikiEntryResponse(
     Guid Id,
@@ -396,7 +401,14 @@ public sealed record LlmWikiEntryResponse(
     int AccessCount,
     bool IsPublic,
     DateTime? PublishedAt,
-    IReadOnlyList<LlmWikiSourceResponse> Sources);
+    IReadOnlyList<LlmWikiSourceResponse> Sources)
+{
+    public IReadOnlyList<LlmWikiAttachmentResponse> Attachments { get; init; } = [];
+    public Dictionary<string, string>? DisplayText { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore]
+    public bool ReusedUnchanged { get; init; }
+    public LlmWikiActivationProfile? Activation => LlmWikiActivationProfile.Read(SourcePrompt);
+}
 
 public sealed record LlmWikiSourceResponse(
     Guid Id,
@@ -420,10 +432,10 @@ public sealed record LlmWikiSearchResult(
     int AccessCount,
     bool IsPublic,
     DateTime? PublishedAt,
-    int? RelevancePercent = null,
-    int GraphDepth = 0,
-    double GraphScore = 0,
-    string SemanticPath = "");
+    int? RelevancePercent = null, int GraphDepth = 0, double GraphScore = 0, string SemanticPath = "")
+{
+    public LlmWikiActivationProfile? Activation { get; init; }
+}
 
 public sealed record LlmWikiCategorySummary(string CategoryPath, int CategoryDepth, int Count, DateTime UpdatedAt);
 
@@ -450,6 +462,15 @@ public sealed record SeriesSummary(string Series, int Count, int LikeCount = 0);
 
 public sealed record AdjacentPostsResponse(BlogPost? Previous, BlogPost? Next);
 
+public static class PageSnapshot
+{
+    // Blazor sends the protected server state back in its first 32 KiB message.
+    // Reserve space for encoding, component descriptors, navigation and user state.
+    // Only small snapshots are cacheable. Larger pages use the normal page query.
+    public static T? ForPrerender<T>(T state, JsonTypeInfo<T> type) where T : class
+        => JsonSerializer.SerializeToUtf8Bytes(state, type).Length <= 12 * 1024 ? state : null;
+}
+
 public sealed class HomePageState
 {
     public string StateKey { get; set; } = string.Empty;
@@ -463,8 +484,6 @@ public sealed class HomePageState
     public int TotalCount { get; set; }
 
     public int TotalPages { get; set; }
-
-    public string? DisplayedSearchMessage { get; set; }
 
     public string? NormalizedSort { get; set; }
 
@@ -500,9 +519,7 @@ public sealed class WriterPageState
 
     public List<BlogPost> Posts { get; set; } = [];
 
-    public List<BlogPost> AllAuthorPosts { get; set; } = [];
-
-    public List<BlogPost> AllVisiblePosts { get; set; } = [];
+    public List<BlogPost> PublicPosts { get; set; } = [];
 
     public List<TagSummary> TagCloud { get; set; } = [];
 
@@ -558,9 +575,9 @@ public sealed class PostDetailsPageState
 {
     public string StateKey { get; set; } = string.Empty;
 
-    public BlogPost? Post { get; set; }
+    public Guid PostId { get; set; }
 
-    public string? LoadedPostSlug { get; set; }
+    public DateTime UpdatedAt { get; set; }
 
     public List<BlogPost> RelatedPosts { get; set; } = [];
 
@@ -570,30 +587,15 @@ public sealed class PostDetailsPageState
 
     public List<PostRevisionSummaryResponse> Revisions { get; set; } = [];
 
-    public List<BlogComment> TopLevelComments { get; set; } = [];
-
-    public List<BlogComment> AllTopLevelComments { get; set; } = [];
-
-    public int CommentCurrentPage { get; set; } = 1;
-
-    public int CommentTotalPages { get; set; } = 1;
-
-    public int CommentTotalCount { get; set; }
-
-    public string CommentSortOrder { get; set; } = "latest";
-
     public int AuthorFollowerCount { get; set; }
 
     public bool IsFollowingAuthor { get; set; }
-
-    public string Message { get; set; } = string.Empty;
 }
 
 public sealed class SideMenuState
 {
     public string StateKey { get; set; } = string.Empty;
 
-    public string FeaturedTagPath { get; set; } = "/tag";
 
     public List<string> TrendingTags { get; set; } = [];
 
