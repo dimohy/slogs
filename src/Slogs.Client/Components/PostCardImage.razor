@@ -84,7 +84,7 @@
             return image.AltText;
         }
 
-        return string.IsNullOrWhiteSpace(Post.Title) ? "로그 이미지" : Post.Title;
+        return string.IsNullOrWhiteSpace(Post.Title) ? Ui["글 이미지"] : Post.Title;
     }
 
     private void HandleImageError()

@@ -1,0 +1,31 @@
+@inject IForumQueries Forum
+@inject NavigationManager Navigation
+
+@if (topics.Length != 0)
+{
+    <aside class="forum-relation space-forum-relation" aria-label="@(Ui["이 글에 대한 포럼 대화"])">
+        <span class="slogs-mark" aria-hidden="true"></span>
+        <div>
+            <b>@(Ui["이 글에 대한 포럼 대화"])</b>
+            @foreach (var topic in topics)
+            {
+                <a href="@PostLanguages.Link(SlogsSite.ForumLink(new Uri(Navigation.BaseUri), ForumBoards.TopicPath(topic.Id)), Language)">@topic.Title <span aria-hidden="true">↗</span></a>
+            }
+        </div>
+    </aside>
+}
+
+@code {
+    [Parameter]
+    public Guid PostId { get; set; }
+
+    [Parameter]
+    public string? Language { get; set; }
+
+    private ForumTopicSummary[] topics = [];
+
+    protected override async Task OnParametersSetAsync()
+    {
+        topics = await Forum.RelatedTopicsAsync(PostId, language: Language);
+    }
+}

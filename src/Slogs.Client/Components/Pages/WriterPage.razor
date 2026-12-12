@@ -16,10 +16,10 @@
 @if (!isWriterKnown)
 {
     <section class="rounded-2xl border border-slate-200 bg-white p-6">
-        <p class="text-sm font-semibold text-slate-500">슬로거를 찾을 수 없습니다.</p>
+        <p class="text-sm font-semibold text-slate-500">@Ui["슬로거를 찾을 수 없습니다."]</p>
         <h1 class="mt-2 text-2xl font-bold text-slate-900">@Writer</h1>
         <a class="mt-4 inline-flex rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-           href="/writer">슬로거 둘러보기</a>
+           href="/writer">@Ui["슬로거 둘러보기"]</a>
     </section>
 }
 else
@@ -34,7 +34,7 @@ else
                         {
                             <img class="h-full w-full object-cover"
                                  src="@writerProfile.ProfileImageUrl"
-                                 alt="@($"{GetSloggerDisplayName()} 슬로거 홈 이미지")"
+                                 alt=""
                                  loading="lazy"
                                  decoding="async" />
                         }
@@ -44,7 +44,7 @@ else
                         }
                     </div>
                     <div class="slogger-hero__copy">
-                        <p class="slogger-hero__eyebrow">공개 지식 로그 홈</p>
+                        <p class="slogger-hero__eyebrow">@Ui["블로그"] · @FormatDate(writerProfile!.RegisteredAt)</p>
                         <h1 class="slogger-hero__name">@GetSloggerDisplayName()</h1>
                         <p class="slogger-hero__address">@GetSloggerAddress()</p>
                     </div>
@@ -52,82 +52,74 @@ else
 
                 <div class="slogger-hero__actions">
                     <a class="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-                       href="@GetFollowersPath()">이 로그 홈을 잇는 슬로거 @followerCount</a>
+                       href="@GetFollowersPath()">@Ui.Format("팔로워 {0:N0}명", followerCount)</a>
                     <a class="rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-                       href="@GetFollowingPath()">이어 둔 로그 홈 @followingCount</a>
+                       href="@GetFollowingPath()">@Ui.Format("팔로잉 {0:N0}명", followingCount)</a>
                     @if (!IsCurrentUsersPage && CurrentUser is not null)
                     {
                         <button class="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:cursor-wait disabled:opacity-60"
                                 disabled="@isFollowBusy"
                                 @onclick="ToggleFollowAsync">
-                            @(isFollowing ? "팔로우 취소" : "팔로우")
+                            @(isFollowing ? Ui["팔로우 취소"] : Ui["팔로우"])
                         </button>
                     }
-                    else
+                    else if (CurrentUser is null)
                     {
                         <a class="rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
-                           href="@GetLoginReturnUrl()">팔로우</a>
+                           href="@GetLoginReturnUrl()">@(Ui["팔로우"])</a>
                     }
                 </div>
             </div>
 
-            <p class="mt-5 max-w-3xl text-base leading-7 text-slate-700">@GetSloggerBio()</p>
+            @if (GetSloggerBio() is { Length: > 0 } bio)
+            {
+                <p class="mt-4 max-w-3xl text-base leading-7 text-slate-700">@bio</p>
+            }
 
-            <div class="slogger-flowline mt-4" aria-label="슬로거 지식 요약">
-                <div class="min-w-0">
-                    <p class="text-xs font-bold text-slate-500">지식 요약</p>
-                    <p class="mt-1 text-sm font-semibold text-slate-700">@GetSloggerFlowDescription()</p>
-                </div>
-                <div class="slogger-flowline__signals" aria-label="슬로거 목록 정보">
-                    <span>@GetFeaturedLogSignal()</span>
-                    <span>@GetPrimaryClueSignal()</span>
-                    <span>@GetPrimarySeriesSignal()</span>
-                </div>
-            </div>
+            @if (totalCount > 0)
+            {
+                <nav class="slogger-flowline mt-4" aria-label="@Ui["지식 요약"]">
+                    @if (featuredPost is not null)
+                    {
+                        <a href="@GetPostUrl(featuredPost)">@Ui["대표 글"]</a>
+                    }
+                    @if (tagCloud.Count > 0 || seriesCloud.Count > 0)
+                    {
+                        <a href="@(CurrentPathAndQuery + "#writer-topics")">@Ui["태그와 시리즈"]</a>
+                    }
+                    <a href="@(CurrentPathAndQuery + "#writer-posts")">@Ui["작성한 글"]</a>
+                </nav>
+            }
 
-            <div class="mt-5 grid grid-cols-2 gap-2 md:grid-cols-5">
-                <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
-                    <p class="text-xs font-semibold text-slate-500">공개 로그</p>
+            <div class="slogger-stats mt-4">
+                <div>
+                    <p class="text-xs font-semibold text-slate-500">@Ui[IsCurrentUsersPage ? "내 글" : "공개 글"]</p>
                     <p class="mt-1 text-xl font-black text-slate-900">@totalCount</p>
                 </div>
-                <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
-                    <p class="text-xs font-semibold text-slate-500">공감</p>
+                <div>
+                    <p class="text-xs font-semibold text-slate-500">@(Ui["공감"])</p>
                     <p class="mt-1 text-xl font-black text-slate-900">@totalLikeCount</p>
                 </div>
-                <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
-                    <p class="text-xs font-semibold text-slate-500">댓글</p>
+                <div>
+                    <p class="text-xs font-semibold text-slate-500">@(Ui["댓글"])</p>
                     <p class="mt-1 text-xl font-black text-slate-900">@totalCommentCount</p>
                 </div>
-                <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
-                    <p class="text-xs font-semibold text-slate-500">조회</p>
+                <div>
+                    <p class="text-xs font-semibold text-slate-500">@(Ui["조회"])</p>
                     <p class="mt-1 text-xl font-black text-slate-900">@totalViewCount</p>
-                </div>
-                <div class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-3">
-                    <p class="text-xs font-semibold text-slate-500">시작 지점</p>
-                    <p class="mt-1 text-base font-black text-slate-900">@FormatDate(writerProfile?.RegisteredAt ?? DateTime.UtcNow)</p>
                 </div>
             </div>
         </div>
     </section>
 
-    <section class="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
+    <section class="slogger-highlights mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
         <article class="rounded-2xl border border-slate-200 bg-white p-5 lg:col-span-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                    <p class="text-xs font-bold text-slate-500">대표 기억</p>
-                    <h2 class="mt-1 text-xl font-black text-slate-900">대표 지식 로그</h2>
-                </div>
-                @if (featuredPost is not null)
-                {
-                    <a class="rounded-full border border-slate-300 px-3 py-1.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
-                       href="@GetPostUrl(featuredPost)">로그 열기</a>
-                }
-            </div>
+            <h2 class="text-xl font-black text-slate-900">@Ui["대표 글"]</h2>
 
             @if (featuredPost is null)
             {
                 <div class="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5">
-                    <p class="text-sm font-semibold text-slate-500">대표로 이어 줄 공개 로그가 아직 없습니다.</p>
+                    <p class="text-sm font-semibold text-slate-500">@Ui["아직 대표 글이 없습니다."]</p>
                 </div>
             }
             else
@@ -148,20 +140,15 @@ else
             }
         </article>
 
-        <aside class="rounded-2xl border border-slate-200 bg-white p-5">
-            <p class="text-xs font-bold text-slate-500">로그 출처</p>
-            <h2 class="mt-1 text-xl font-black text-slate-900">로그 태그</h2>
+        <aside id="writer-topics" class="rounded-2xl border border-slate-200 bg-white p-5">
+            <h2 class="text-xl font-black text-slate-900">@Ui["태그와 시리즈"]</h2>
             <dl class="mt-4 grid gap-3 text-sm">
                 <div>
-                    <dt class="font-semibold text-slate-500">슬로거 홈 &#64;주소</dt>
-                    <dd class="mt-1 font-bold text-slate-900">@GetSloggerAddress()</dd>
-                </div>
-                <div>
-                    <dt class="font-semibold text-slate-500">반복 태그</dt>
+                    <dt class="font-semibold text-slate-500">@(Ui["태그"])</dt>
                     <dd class="mt-2 flex flex-wrap gap-2">
                         @if (tagCloud.Count == 0)
                         {
-                            <span class="text-slate-500">아직 드러난 태그가 없습니다.</span>
+                            <span class="text-slate-500">@(Ui["아직 등록된 태그가 없습니다."])</span>
                         }
                         else
                         {
@@ -174,11 +161,11 @@ else
                     </dd>
                 </div>
                 <div>
-                    <dt class="font-semibold text-slate-500">로그 시리즈</dt>
+                    <dt class="font-semibold text-slate-500">@(Ui["시리즈"])</dt>
                     <dd class="mt-2 flex flex-wrap gap-2">
                         @if (seriesCloud.Count == 0)
                         {
-                            <span class="text-slate-500">묶인 로그 시리즈가 없습니다.</span>
+                            <span class="text-slate-500">@Ui["아직 시리즈가 없습니다."]</span>
                         }
                         else
                         {
@@ -194,25 +181,21 @@ else
         </aside>
     </section>
 
-    <section class="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
+    <section id="writer-posts" class="mt-4 rounded-2xl border border-slate-200 bg-white p-5">
         <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-            <div>
-                <p class="text-xs font-bold text-slate-500">시간순 로그 목록</p>
-                <h2 class="mt-1 text-xl font-black text-slate-900">공개 로그 스트림</h2>
-                <p class="mt-1 text-sm text-slate-500">@($"{totalCount}개 로그가 시간과 의미를 따라 이어집니다.")</p>
-            </div>
-            <div class="flex flex-wrap gap-2">
-                <a class="@GetSortChipClass(null)" href="@GetSortQuery(null)">새 로그</a>
-                <a class="@GetSortChipClass("popular")" href="@GetSortQuery("popular")">반응 로그</a>
-                <a class="@GetSortChipClass("updated")" href="@GetSortQuery("updated")">갱신 로그</a>
-            </div>
+            <h2 class="text-xl font-black text-slate-900">@Ui["작성한 글"]</h2>
+            <nav class="forum-sort" aria-label="@Ui["정렬"]">
+                <a href="@GetSortQuery(null)" aria-current="@CurrentSort("latest")">@Ui["최신순"]</a>
+                <a href="@GetSortQuery("popular")" aria-current="@CurrentSort("popular")">@Ui["인기순"]</a>
+                <a href="@GetSortQuery("updated")" aria-current="@CurrentSort("updated")">@Ui["수정일순"]</a>
+            </nav>
         </div>
 
         <div class="slogs-post-list-grid mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
             @if (!posts.Any())
             {
                 <div class="slogs-post-list-empty rounded-xl border border-dashed border-slate-300 bg-slate-50 p-5 md:col-span-2">
-                    <p class="text-sm font-semibold text-slate-500">이 슬로거의 공개 로그 스트림이 아직 비어 있습니다.</p>
+                    <p class="text-sm font-semibold text-slate-500">@Ui["아직 작성한 글이 없습니다."]</p>
                 </div>
             }
             else
@@ -229,7 +212,7 @@ else
                                  Priority="@IsPriorityCardImage(index)"
                                  SummaryMaxLength="150"
                                  DraftActionUrl="@GetPostUrl(post)"
-                                 DraftActionText="게시전 로그 정리"
+                                 DraftActionText="@(Ui["초안 정리"])"
                                  IsLikeBusy="@IsPostBusy(post.Slug, pendingLikeSlugs)"
                                  IsBookmarkBusy="@IsPostBusy(post.Slug, pendingBookmarkSlugs)"
                                  OnToggleLike="ToggleLikeAsync"
@@ -243,8 +226,8 @@ else
                             HasMore="@HasMorePosts"
                             IsLoading="@isLoadingMorePosts"
                             OnLoadMore="LoadMorePostsAsync"
-                            ShowDoneText="@(allVisiblePosts.Count > PageSize)"
-                            DoneText="이 슬로거의 공개 로그 스트림을 모두 불러왔습니다." />
+                            ShowDoneText="@(totalCount > PageSize)"
+                            DoneText="@Ui["글을 모두 불러왔습니다."]" />
 }
 
 @code {
@@ -274,8 +257,7 @@ else
     private bool isFollowBusy;
     private bool isLoadingMorePosts;
     private string? normalizedSort;
-    private string currentStateKey = string.Empty;
-    private bool HasMorePosts => posts.Count < allVisiblePosts.Count;
+    private bool HasMorePosts => posts.Count < totalCount;
     private bool ShouldNoIndexWriterPage => !isWriterKnown || !allAuthorPosts.Any(post => !post.IsDraft);
 
     [PersistentState]
@@ -285,7 +267,7 @@ else
     {
         normalizedSort = ListQueryUrlBuilder.NormalizeSortValue(Sort, "latest", "popular", "updated");
         await AuthState.EnsureInitializedAsync();
-        currentStateKey = BuildWriterStateKey();
+        var currentStateKey = BuildWriterStateKey();
         var restoredPrerenderedState = TryRestorePrerenderedState(currentStateKey);
 
         if (restoredPrerenderedState)
@@ -294,7 +276,10 @@ else
         }
 
         await LoadPostsAsync();
-        CapturePrerenderedState(currentStateKey);
+        if (!RendererInfo.IsInteractive)
+        {
+            CapturePrerenderedState(currentStateKey);
+        }
     }
 
     private string BuildWriterStateKey()
@@ -315,21 +300,12 @@ else
         };
     }
 
+    private string CurrentPathAndQuery => new Uri(NavigationManager.Uri).PathAndQuery;
+
     private string GetSortQuery(string? sort)
-    {
-        return ListQueryUrlBuilder.Build(GetWriterPath(), sort, query: null, page: 1, totalPages: totalPages);
-    }
+        => ListQueryUrlBuilder.Build(GetWriterPath(), sort, null, 1, totalPages) + "#writer-posts";
 
-    private string GetSortChipClass(string? sort)
-    {
-        var target = (sort ?? string.Empty).Trim().ToLowerInvariant();
-        var current = string.IsNullOrWhiteSpace(normalizedSort) ? "latest" : normalizedSort!;
-        var isActive = (target == "latest" ? string.IsNullOrWhiteSpace(current) || current == "latest" : current == target);
-
-        return isActive
-            ? "rounded-full bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white"
-            : "rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100";
-    }
+    private string? CurrentSort(string sort) => (normalizedSort ?? "latest") == sort ? "page" : null;
 
     private string CurrentUserName => AuthState.CurrentUser?.UserName ?? string.Empty;
 
@@ -348,10 +324,10 @@ else
             ? GetPostUrl(post)
             : PostNavigationUrlBuilder.BuildCommentsUrl(post, GetWriterMenuContext());
 
-    private string GetWriterMenuContext()
+    private string? GetWriterMenuContext()
         => IsCurrentUsersPage
             ? PostNavigationUrlBuilder.PersonalMenuContext
-            : PostNavigationUrlBuilder.GlobalMenuContext;
+            : PostNavigationUrlBuilder.PublicListMenuContext(CurrentUser);
 
     private static bool IsWriterIdentity(string? left, string? right)
         => NormalizeWriterIdentity(left).Equals(NormalizeWriterIdentity(right), StringComparison.OrdinalIgnoreCase);
@@ -379,7 +355,6 @@ else
         {
             await ApiClient.ToggleLikeAsync(slug, AuthState.CurrentUser.UserName);
             await LoadPostsAsync(Math.Max(posts.Count, PageSize));
-            CapturePrerenderedState(currentStateKey);
         }
         finally
         {
@@ -405,7 +380,6 @@ else
         {
             await ApiClient.ToggleBookmarkAsync(slug, AuthState.CurrentUser.UserName);
             await LoadPostsAsync(Math.Max(posts.Count, PageSize));
-            CapturePrerenderedState(currentStateKey);
         }
         finally
         {
@@ -482,25 +456,28 @@ else
             : false;
     }
 
-    private Task LoadMorePostsAsync()
+    private async Task LoadMorePostsAsync()
     {
         if (isLoadingMorePosts || !HasMorePosts)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         isLoadingMorePosts = true;
         try
         {
-            posts = allVisiblePosts.Take(Math.Min(allVisiblePosts.Count, posts.Count + PageSize)).ToList();
-            CapturePrerenderedState(currentStateKey);
+            var nextCount = posts.Count + PageSize;
+            if (allVisiblePosts.Count < totalCount)
+            {
+                await LoadPostsAsync(nextCount);
+                return;
+            }
+            posts = allVisiblePosts.Take(nextCount).ToList();
         }
         finally
         {
             isLoadingMorePosts = false;
         }
-
-        return Task.CompletedTask;
     }
 
     private static AuthUser CreateSyntheticProfile(string writer, IReadOnlyList<BlogPost> posts)
@@ -512,7 +489,7 @@ else
             UserName = userName,
             DisplayName = string.IsNullOrWhiteSpace(writer) ? userName : writer,
             Email = string.Empty,
-            Bio = "slogs에서 생각과 작업의 로그를 남기는 슬로거입니다.",
+            Bio = string.Empty,
             RegisteredAt = posts.OrderBy(x => x.PublishedAt).FirstOrDefault()?.PublishedAt ?? DateTime.UtcNow
         };
     }
@@ -573,7 +550,6 @@ else
             var isNowFollowing = await ApiClient.ToggleFollowAsync(CurrentUserName, GetSloggerUserName());
             isFollowing = isNowFollowing;
             followerCount = await ApiClient.GetFollowerCountAsync(GetSloggerUserName());
-            CapturePrerenderedState(currentStateKey);
         }
         finally
         {
@@ -610,21 +586,23 @@ else
             return writerProfile.DisplayName;
         }
 
-        return string.IsNullOrWhiteSpace(Writer) ? "슬로거" : Writer;
+        return string.IsNullOrWhiteSpace(Writer) ? Ui["슬로거"] : Writer;
     }
 
     private string GetSloggerAddress() => $"@{GetSloggerUserName().TrimStart('@')}";
 
     private string GetSloggerBio()
     {
-        return string.IsNullOrWhiteSpace(writerProfile?.Bio)
-            ? "slogs에서 생각, 작업, 판단, 검증의 로그를 남기는 슬로거입니다."
-            : writerProfile.Bio;
+        if (writerProfile is null || string.IsNullOrWhiteSpace(writerProfile.Bio) ||
+            writerProfile.Bio == AuthUser.DefaultBio)
+            return string.Empty;
+        return writerProfile.TranslatedBio ?? writerProfile.Bio;
     }
 
     private string GetSloggerSeoDescription()
     {
-        return $"{GetSloggerDisplayName()}의 slogs 공개 지식 로그 홈입니다. {GetSloggerBio()} 공개 로그 {totalCount}개, 팔로우 {followerCount}개.";
+        return Ui.Format("{0}의 블로그 · 글 {1:N0}개 · 팔로워 {2:N0}명", GetSloggerDisplayName(), totalCount, followerCount)
+            + (GetSloggerBio() is { Length: > 0 } bio ? $" · {bio}" : string.Empty);
     }
 
     private string? GetSloggerHomeJsonLd()
@@ -643,28 +621,6 @@ else
             GetSloggerUserName(),
             allAuthorPosts);
     }
-
-    private string GetSloggerFlowDescription()
-    {
-        if (featuredPost is null && tagCloud.Count == 0 && seriesCloud.Count == 0)
-        {
-            return "생각, 작업, 판단, 검증이 공개 로그로 쌓이기 전의 지식 로그 홈입니다.";
-        }
-
-        var clue = tagCloud.Count == 0 ? "반복 태그" : $"#{tagCloud[0].Tag}";
-        var series = seriesCloud.Count == 0 ? "로그 시리즈" : seriesCloud[0].Series;
-        var featured = featuredPost is null ? "새 대표 로그" : "대표 로그";
-        return $"{featured}, {clue}, {series}를 따라 이 슬로거의 생각과 작업 판단을 검색합니다.";
-    }
-
-    private string GetFeaturedLogSignal()
-        => featuredPost is null ? "대표 로그 대기" : "대표 로그 연결";
-
-    private string GetPrimaryClueSignal()
-        => tagCloud.Count == 0 ? "태그 축적 전" : $"주요 태그 #{tagCloud[0].Tag}";
-
-    private string GetPrimarySeriesSignal()
-        => seriesCloud.Count == 0 ? "시리즈 축적 전" : $"주요 시리즈 {seriesCloud[0].Series}";
 
     private string GetInitials()
     {
@@ -703,8 +659,8 @@ else
         }
 
         posts = PrerenderedState.Posts;
-        allAuthorPosts = PrerenderedState.AllAuthorPosts;
-        allVisiblePosts = PrerenderedState.AllVisiblePosts;
+        allAuthorPosts = PrerenderedState.PublicPosts;
+        allVisiblePosts = posts;
         tagCloud = PrerenderedState.TagCloud.Select(x => (x.Tag, x.Count)).ToList();
         seriesCloud = PrerenderedState.SeriesCloud.Select(x => (x.Series, x.Count)).ToList();
         featuredPost = PrerenderedState.FeaturedPost;
@@ -720,20 +676,21 @@ else
         isFollowing = PrerenderedState.IsFollowing;
         normalizedSort = PrerenderedState.NormalizedSort;
         isLoadingMorePosts = false;
+        PrerenderedState = null;
         return true;
     }
 
     private void CapturePrerenderedState(string stateKey)
     {
-        PrerenderedState = new WriterPageState
+        PrerenderedState = PageSnapshot.ForPrerender(new WriterPageState
         {
             StateKey = stateKey,
-            Posts = posts.ToList(),
-            AllAuthorPosts = allAuthorPosts.ToList(),
-            AllVisiblePosts = allVisiblePosts.ToList(),
-            TagCloud = tagCloud.Select(x => new TagSummary(x.Tag, x.Count)).ToList(),
-            SeriesCloud = seriesCloud.Select(x => new SeriesSummary(x.Series, x.Count)).ToList(),
-            FeaturedPost = featuredPost,
+            Posts = posts.Select(PostListSnapshot.Create).ToList(),
+            PublicPosts = allAuthorPosts.Where(post => !post.IsDraft).Take(SeoMetadata.SloggerPostLimit)
+                .Select(PostListSnapshot.Create).ToList(),
+            TagCloud = tagCloud.Take(6).Select(x => new TagSummary(x.Tag, x.Count)).ToList(),
+            SeriesCloud = seriesCloud.Take(5).Select(x => new SeriesSummary(x.Series, x.Count)).ToList(),
+            FeaturedPost = featuredPost is null ? null : PostListSnapshot.Create(featuredPost),
             WriterProfile = writerProfile,
             TotalCount = totalCount,
             TotalPages = totalPages,
@@ -745,6 +702,6 @@ else
             IsWriterKnown = isWriterKnown,
             IsFollowing = isFollowing,
             NormalizedSort = normalizedSort
-        };
+        }, SlogsJsonSerializerContext.Default.WriterPageState);
     }
 }

@@ -1,0 +1,26 @@
+@page "/admin"
+@layout AdminLayout
+
+<PageTitle>@(Ui["관리 홈"]) | slogs</PageTitle>
+<SeoHead Title="@(Ui["관리 홈"])" Description="@(Ui["관리할 항목을 선택하세요."])" NoIndex="true" />
+
+    <section class="slogs-admin-home">
+        <h1>@(Ui["관리 홈"])</h1>
+        @foreach (var section in AdminDestinations.Sections)
+        {
+            <section class="slogs-admin-section">
+                <h2>@Ui[section.Title]</h2>
+                <ul class="slogs-admin-destinations">
+                    @foreach (var item in section.Destinations)
+                    {
+                        <li>
+                            <a href="@item.Path">
+                                <span class="slogs-admin-destination-title">@Ui[item.Title]<span aria-hidden="true">→</span></span>
+                                <span class="slogs-admin-destination-detail">@Ui[item.Description]</span>
+                            </a>
+                        </li>
+                    }
+                </ul>
+            </section>
+        }
+    </section>

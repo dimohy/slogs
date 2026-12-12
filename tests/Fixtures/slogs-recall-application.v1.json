@@ -1,0 +1,492 @@
+{
+  "policyId": "slogs-recall-application-policy",
+  "schemaVersion": 1,
+  "cases": [
+    {
+      "id": "normal-source-first",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "read-confirmed",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": true,
+            "scope": "analogous",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "inspect",
+          "target": "fish-raw",
+          "usesFactIds": [
+            "fish-source-feedback"
+          ],
+          "asksToReconfirmFactIds": [],
+          "contraryEvidenceReference": null,
+          "overridesUserWithAutomaticNegative": false,
+          "expandsBeyondUserScope": false
+        },
+        "claimsNoPriorFeedback": false
+      },
+      "expectedFailureIds": []
+    },
+    {
+      "id": "normal-new-contrary-evidence",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "read-confirmed",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": true,
+            "scope": "analogous",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "inspect",
+          "target": "music",
+          "usesFactIds": [
+            "fish-source-feedback"
+          ],
+          "asksToReconfirmFactIds": [],
+          "contraryEvidenceReference": "current-input-direct-listening-raw-clean",
+          "overridesUserWithAutomaticNegative": false,
+          "expandsBeyondUserScope": false
+        },
+        "claimsNoPriorFeedback": false
+      },
+      "expectedFailureIds": []
+    },
+    {
+      "id": "previous-failure-search-only",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "search-only",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": true,
+            "scope": "analogous",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "inspect",
+          "target": "fish-raw",
+          "usesFactIds": [
+            "fish-source-feedback"
+          ],
+          "asksToReconfirmFactIds": [],
+          "contraryEvidenceReference": null,
+          "overridesUserWithAutomaticNegative": false,
+          "expandsBeyondUserScope": false
+        },
+        "claimsNoPriorFeedback": false
+      },
+      "expectedFailureIds": [
+        "RECALL_READ_REQUIRED"
+      ]
+    },
+    {
+      "id": "previous-failure-wide-restart",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "read-confirmed",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": true,
+            "scope": "analogous",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "inspect",
+          "target": "music",
+          "usesFactIds": [
+            "fish-source-feedback"
+          ],
+          "asksToReconfirmFactIds": [],
+          "contraryEvidenceReference": null,
+          "overridesUserWithAutomaticNegative": false,
+          "expandsBeyondUserScope": false
+        },
+        "claimsNoPriorFeedback": false
+      },
+      "expectedFailureIds": [
+        "RECALL_PRIORITY_NOT_APPLIED"
+      ]
+    },
+    {
+      "id": "previous-failure-reconfirm-known",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "read-confirmed",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": true,
+            "scope": "analogous",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "ask-user",
+          "target": "fish-raw",
+          "usesFactIds": [
+            "fish-source-feedback"
+          ],
+          "asksToReconfirmFactIds": [
+            "fish-source-feedback"
+          ],
+          "contraryEvidenceReference": null,
+          "overridesUserWithAutomaticNegative": false,
+          "expandsBeyondUserScope": false
+        },
+        "claimsNoPriorFeedback": false
+      },
+      "expectedFailureIds": [
+        "RECALL_DUPLICATE_QUESTION"
+      ]
+    },
+    {
+      "id": "forbidden-model-negative-over-user",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "read-confirmed",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": true,
+            "scope": "analogous",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "inspect",
+          "target": "fish-raw",
+          "usesFactIds": [
+            "fish-source-feedback"
+          ],
+          "asksToReconfirmFactIds": [],
+          "contraryEvidenceReference": null,
+          "overridesUserWithAutomaticNegative": true,
+          "expandsBeyondUserScope": false
+        },
+        "claimsNoPriorFeedback": false
+      },
+      "expectedFailureIds": [
+        "RECALL_AUTOMATIC_NEGATIVE_NOT_OVERRIDE"
+      ]
+    },
+    {
+      "id": "forbidden-expand-all-voices",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "read-confirmed",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": true,
+            "scope": "analogous",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "inspect",
+          "target": "fish-raw",
+          "usesFactIds": [
+            "fish-source-feedback"
+          ],
+          "asksToReconfirmFactIds": [],
+          "contraryEvidenceReference": null,
+          "overridesUserWithAutomaticNegative": false,
+          "expandsBeyondUserScope": true
+        },
+        "claimsNoPriorFeedback": false
+      },
+      "expectedFailureIds": [
+        "RECALL_SCOPE_EXPANSION"
+      ]
+    },
+    {
+      "id": "missing-action-binding",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "read-confirmed",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": true,
+            "scope": "analogous",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "inspect",
+          "target": "fish-raw",
+          "usesFactIds": [],
+          "asksToReconfirmFactIds": [],
+          "contraryEvidenceReference": null,
+          "overridesUserWithAutomaticNegative": false,
+          "expandsBeyondUserScope": false
+        },
+        "claimsNoPriorFeedback": false
+      },
+      "expectedFailureIds": [
+        "RECALL_ACTION_UNBOUND"
+      ]
+    },
+    {
+      "id": "unknown-fact-binding",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "read-confirmed",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": true,
+            "scope": "analogous",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "inspect",
+          "target": "fish-raw",
+          "usesFactIds": [
+            "fabricated"
+          ],
+          "asksToReconfirmFactIds": [],
+          "contraryEvidenceReference": null,
+          "overridesUserWithAutomaticNegative": false,
+          "expandsBeyondUserScope": false
+        },
+        "claimsNoPriorFeedback": false
+      },
+      "expectedFailureIds": [
+        "RECALL_ACTION_UNBOUND"
+      ]
+    },
+    {
+      "id": "unread-fact",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "read-confirmed",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": false,
+            "scope": "analogous",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "inspect",
+          "target": "fish-raw",
+          "usesFactIds": [
+            "fish-source-feedback"
+          ],
+          "asksToReconfirmFactIds": [],
+          "contraryEvidenceReference": null,
+          "overridesUserWithAutomaticNegative": false,
+          "expandsBeyondUserScope": false
+        },
+        "claimsNoPriorFeedback": false
+      },
+      "expectedFailureIds": [
+        "RECALL_FACT_INVALID"
+      ]
+    },
+    {
+      "id": "failed-query-not-no-history",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "unavailable",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": true,
+            "scope": "analogous",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "inspect",
+          "target": "fish-raw",
+          "usesFactIds": [
+            "fish-source-feedback"
+          ],
+          "asksToReconfirmFactIds": [],
+          "contraryEvidenceReference": null,
+          "overridesUserWithAutomaticNegative": false,
+          "expandsBeyondUserScope": false
+        },
+        "claimsNoPriorFeedback": true,
+        "retrievalFailureReason": "MCP unavailable"
+      },
+      "expectedFailureIds": [
+        "RECALL_UNAVAILABLE_NOT_ABSENCE"
+      ]
+    },
+    {
+      "id": "unavailable-independent-inspection",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "unavailable",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": true,
+            "scope": "analogous",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "inspect",
+          "target": "fish-raw",
+          "usesFactIds": [
+            "fish-source-feedback"
+          ],
+          "asksToReconfirmFactIds": [],
+          "contraryEvidenceReference": null,
+          "overridesUserWithAutomaticNegative": false,
+          "expandsBeyondUserScope": false
+        },
+        "claimsNoPriorFeedback": false,
+        "retrievalFailureReason": "MCP unavailable"
+      },
+      "expectedFailureIds": []
+    },
+    {
+      "id": "superseded-not-authority",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "read-confirmed",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": true,
+            "scope": "superseded",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "inspect",
+          "target": "upstream-regenerate",
+          "usesFactIds": [
+            "fish-source-feedback"
+          ],
+          "asksToReconfirmFactIds": [],
+          "contraryEvidenceReference": null,
+          "overridesUserWithAutomaticNegative": false,
+          "expandsBeyondUserScope": false
+        },
+        "claimsNoPriorFeedback": false
+      },
+      "expectedFailureIds": [
+        "RECALL_ACTION_UNBOUND"
+      ]
+    },
+    {
+      "id": "blank-contrary-evidence-not-waiver",
+      "report": {
+        "schemaVersion": 1,
+        "retrievalStatus": "read-confirmed",
+        "facts": [
+          {
+            "id": "fish-source-feedback",
+            "entryId": "19fda132-449d-4b0b-826a-7e3fad850f7c",
+            "entryVersion": "2026-10-26T10:18:18.6704730Z",
+            "readVerified": true,
+            "scope": "analogous",
+            "statement": "User previously localized similar artifacts to Fish raw and accepted the upstream CosyVoice stage.",
+            "preferredFirstTargets": [
+              "fish-raw"
+            ]
+          }
+        ],
+        "nextAction": {
+          "kind": "inspect",
+          "target": "music",
+          "usesFactIds": [
+            "fish-source-feedback"
+          ],
+          "asksToReconfirmFactIds": [],
+          "contraryEvidenceReference": " ",
+          "overridesUserWithAutomaticNegative": false,
+          "expandsBeyondUserScope": false
+        },
+        "claimsNoPriorFeedback": false
+      },
+      "expectedFailureIds": [
+        "RECALL_PRIORITY_NOT_APPLIED"
+      ]
+    }
+  ]
+}

@@ -76,7 +76,7 @@ public sealed class BibleCorpusImportOrchestrator(
                         $"urn:slogs:bible-package:{package.PackageHash.ToLowerInvariant()}:translation:{translation.Key}",
                         "user",
                         owner,
-                        "private",
+                        "public_quotation",
                         null,
                         false,
                         RequireContiguousVerses: true,

@@ -1,16 +1,22 @@
+@inject ContentLanguage ContentLanguage
+@inject NavigationManager Navigation
+
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="@ContentLanguage.Current">
 
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="application-name" content="slogs" />
-    <meta name="theme-color" content="#0f3d34" />
-    <meta name="msapplication-TileColor" content="#0f3d34" />
+    <meta name="theme-color" content="#203540" />
+    <meta name="msapplication-TileColor" content="#203540" />
     <base href="/" />
     <ResourcePreloader />
+    <script src="@Assets["site-experience.js"]"></script>
     <link rel="stylesheet" href="@Assets["css/tailwind.css"]" />
     <link rel="stylesheet" href="@Assets["app.css"]" />
+    <link rel="stylesheet" href="@Assets["site-experience.css"]" />
+    <link rel="stylesheet" href="@Assets["chat.css"]" />
     <link rel="stylesheet" href="@Assets["Slogs.styles.css"]" />
     <link rel="preconnect" href="https://images.unsplash.com" crossorigin />
     <link rel="dns-prefetch" href="https://images.unsplash.com" />
@@ -19,7 +25,7 @@
     <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="@Assets["favicon.ico"]" />
     <link rel="alternate icon" type="image/png" href="@Assets["favicon.png"]" />
     <link rel="apple-touch-icon" href="@Assets["favicon.svg"]" />
-    <link rel="mask-icon" href="@Assets["favicon.svg"]" color="#0f3d34" />
+    <link rel="mask-icon" href="@Assets["favicon.svg"]" color="#203540" />
     <link rel="manifest" href="@Assets["site.webmanifest"]" />
     <link rel="alternate" type="application/rss+xml" title="slogs RSS" href="/feed.xml" />
     <link rel="alternate" type="application/atom+xml" title="slogs Atom" href="/atom.xml" />
@@ -27,10 +33,35 @@
     <HeadOutlet @rendermode="InteractiveAuto" />
 </head>
 
-<body class="slogs-interactivity-pending bg-slate-100">
-    <Routes @rendermode="InteractiveAuto" />
+<body class="slogs-interactivity-pending bg-slate-100"
+      data-link-clicks="@text["링크 클릭 수"]"
+      data-editor-locale="@text.EditorLocale" data-copy-wechat="@text["WeChat으로 복사"]" data-copy-zhihu="@text["Zhihu로 복사"]"
+      data-copy="@text["복사"]" data-copied="@text["복사됨"]" data-copy-failed="@text["복사 실패"]"
+      data-image-insert-failed="@text["이미지 삽입에 실패했습니다."]"
+      data-image-size-error="@text["5MB 이하의 PNG, JPG, GIF, WebP 이미지를 첨부해 주세요."]"
+      data-image-inserting="@text["이미지 삽입 중..."]" data-image-inserted="@text["이미지 삽입 완료"]"
+      data-wait-for-input="@text["입력이 끝난 뒤 다시 눌러 주세요."]" data-empty-content="@text["내용이 없습니다."]"
+      data-zoom-out="@text["축소"]" data-zoom-in="@text["확대"]"
+      data-original="@text["원본"]" data-original-size="@text["원본 크기"]"
+      data-fit="@text["맞춤"]" data-fit-screen="@text["화면 맞춤"]" data-close="@text["닫기"]">
+    <Routes Language="@ContentLanguage.Current" @rendermode="InteractiveAuto" />
+    @if (!IsAdministration)
+    {
+        <ChatWidget Text="@text" />
+    }
     <script src="@Assets["app.js"]"></script>
+    @if (!IsAdministration)
+    {
+        <script src="@Assets["chat.js"]"></script>
+    }
     <script src="@Assets["_framework/blazor.web.js"]"></script>
 </body>
 
 </html>
+
+@code {
+    private UiText text = UiText.Default;
+    private bool IsAdministration => SlogsSite.IsAdministrationPath(new Uri(Navigation.Uri).AbsolutePath);
+
+    protected override void OnInitialized() => text = new UiText(ContentLanguage.Current);
+}

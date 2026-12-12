@@ -1,0 +1,190 @@
+@page "/forum"
+@page "/forum/b/{Board}"
+@inject IForumQueries Forum
+@inject SlogsAuthState Auth
+@inject NavigationManager Navigation
+
+<PageTitle>@(BoardTitle ?? (IsAnnouncements ? Ui["운영 공지"] : Ui["포럼"])) | slogs</PageTitle>
+
+@if (UnknownBoard)
+{
+    <section class="forum-page">
+        <h1>@(Ui["게시판을 찾을 수 없습니다"])</h1>
+        <a href="/forum">@(Ui["포럼 홈으로"])</a>
+    </section>
+}
+else
+{
+    <SeoHead Title="@(BoardTitle ?? (IsAnnouncements ? Ui["운영 공지"] : Ui["포럼"]))"
+             Description="@(CurrentBoard is { } board ? Ui[board.Description] : Ui["앱을 공유하고 바이브 코딩과 AI 경험을 나누는 Slogs 포럼입니다."])"
+             ShareCard="@ForumHomeShareCard"
+             CanonicalPath="@CanonicalPath" NoIndex="@(!string.IsNullOrWhiteSpace(Query))" />
+    <section class="forum-page">
+        @if (Board is null && PageNumber == 1 && string.IsNullOrWhiteSpace(Query))
+        {
+            <QuickStartCallout />
+        }
+        <ForumNoticeBar Notice="@listing?.Notice" />
+        <div class="forum-heading">
+            <div>
+                <h1>@(IsAnnouncements ? Ui["운영 공지"] : BoardTitle ?? Ui["최근 대화"])</h1>
+                @if (CurrentBoard is { } current)
+                {
+                    <p>@Ui[current.Description]</p>
+                }
+            </div>
+            @if (Auth.CurrentUser is { } member && (!IsAnnouncements || member.IsAdmin))
+            {
+                <a class="forum-button" href="@ComposePath">@(IsAnnouncements ? Ui["새 공지 쓰기"] : Ui["새 글 쓰기"])</a>
+            }
+        </div>
+
+        <ForumNavMenu Compact="true" ActivePath="@CurrentPath" />
+
+        <div class="forum-tools">
+            <nav class="forum-sort" aria-label="@(Ui["정렬"])">
+                <a href="@ListUrl(false, 1)" aria-current="@(!Newest ? "page" : null)">@(Ui["최근 활동 순"])</a>
+                <a href="@ListUrl(true, 1)" aria-current="@(Newest ? "page" : null)">@(Ui["새 글 순"])</a>
+            </nav>
+            <form class="forum-search" role="search" method="get" action="@CurrentPath" data-enhance-nav="false">
+                <input name="q" type="search" value="@Query" maxlength="180"
+                       aria-label="@(Board is null ? Ui["포럼 전체 검색"] : Ui["이 게시판 검색"])"
+                       placeholder="@(Board is null ? Ui["포럼 글 검색"] : Ui["이 게시판 검색"])" />
+                @if (Newest)
+                {
+                    <input name="sort" type="hidden" value="new" />
+                }
+                <button type="submit">@(Ui["검색"])</button>
+                @if (!string.IsNullOrWhiteSpace(Query))
+                {
+                    <a class="slogs-clear-search" href="@(Newest ? CurrentPath + "?sort=new" : CurrentPath)"
+                       aria-label="@Ui["검색 초기화"]" title="@Ui["검색 초기화"]">×</a>
+                }
+            </form>
+        </div>
+
+        @if (listing is null)
+        {
+            <p class="forum-empty" role="status">@(Ui["글을 불러오는 중입니다."])</p>
+        }
+        else if (listing.Topics.Length == 0)
+        {
+            <p class="forum-empty">@(string.IsNullOrWhiteSpace(Query) ? Ui["아직 올라온 글이 없습니다."] : Ui["검색어와 일치하는 글이 없습니다."])</p>
+        }
+        else
+        {
+            <ul class="forum-topic-list">
+                @foreach (var topic in listing.Topics)
+                {
+                    <li @key="topic.Id">
+                        <div class="forum-topic-copy">
+                            <a class="forum-topic-title" href="@ForumBoards.TopicPath(topic.Id)">@topic.Title</a>
+                            <span class="forum-meta">@ForumUi.BoardTitle(Ui, topic.Board) · @("@" + topic.Author)</span>
+                            @if (listing.Peek is { } peek && peek.TopicId == topic.Id)
+                            {
+                                <div class="forum-peek">
+                                    @if (peek.RecentReply is { } reply)
+                                    {
+                                        <a href="@(ForumBoards.TopicPath(topic.Id) + $"#reply-{reply.Id:D}")">
+                                            <b>@("@" + reply.Author)</b> @ReplyPreview(reply)
+                                        </a>
+                                    }
+                                    @if (peek.RelatedLog is { } log)
+                                    {
+                                        <a class="forum-peek-log" href="@SlogsSite.SpaceLink(new Uri(Navigation.BaseUri), SlogsSite.LogPath(log.Author, log.Slug))">
+                                            <span class="slogs-mark" aria-hidden="true"></span> @(Ui["슬로그에서 기록 읽기"]) <span aria-hidden="true">↗</span>
+                                        </a>
+                                    }
+                                </div>
+                            }
+                        </div>
+                        <div class="forum-topic-meta">
+                            @if (topic.Resolved)
+                            {
+                                <span class="forum-resolved">@(Ui["해결"])</span>
+                            }
+                            <span>@Ui.Format("답글 {0}", topic.ReplyCount)</span>
+                            <span>@Ui.Format("조회 {0}", topic.ViewCount.ToString("N0"))</span>
+                            <time datetime="@topic.LastActivity.ToString("O")">@ForumUi.Time(Ui, topic.LastActivity)</time>
+                        </div>
+                    </li>
+                }
+            </ul>
+        }
+
+        @if (PageNumber > 1 || listing?.HasMore == true)
+        {
+            <footer class="forum-footer">
+                <nav class="forum-pagination" aria-label="@(Ui["목록 페이지"])">
+                    @if (PageNumber > 1)
+                    {
+                        <a href="@ListUrl(Newest, PageNumber - 1)">@(Ui["이전"])</a>
+                    }
+                    @if (listing?.HasMore == true)
+                    {
+                        <a href="@ListUrl(Newest, PageNumber + 1)">@(Ui["다음"])</a>
+                    }
+                </nav>
+            </footer>
+        }
+    </section>
+}
+
+@code {
+    [Parameter]
+    public string? Board { get; set; }
+
+    [SupplyParameterFromQuery(Name = "q")]
+    public string? Query { get; set; }
+
+    [SupplyParameterFromQuery(Name = "sort")]
+    public string? Sort { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    public int? Page { get; set; }
+
+    private ForumListing? listing;
+
+    private ForumBoard? CurrentBoard => ForumBoards.Find(Board);
+    private string? BoardTitle => CurrentBoard is { } board ? Ui[board.Title] : null;
+
+    private HomeShareCard? ForumHomeShareCard => Board is null && string.IsNullOrWhiteSpace(Query)
+        ? HomeShareCard.ForForum(Ui.Language)
+        : null;
+    private bool IsAnnouncements => Board == ForumBoards.Announcements;
+    private bool UnknownBoard => Board is not null && CurrentBoard is null && !IsAnnouncements;
+    private bool Newest => Sort == "new";
+    private int PageNumber => Math.Clamp(Page ?? 1, 1, 50000);
+    private string CurrentPath => Board is null ? "/forum" : ForumBoards.BoardPath(Board);
+    private string CanonicalPath => PageNumber > 1
+        ? $"{CurrentPath}?page={PageNumber}"
+        : Board is null ? "/" : CurrentPath;
+    private string ComposePath => Board is null ? "/forum/new" : $"/forum/new?board={Uri.EscapeDataString(Board)}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (UnknownBoard)
+        {
+            Navigation.NotFound();
+            return;
+        }
+
+        var search = Query is { Length: > 180 } ? Query[..180] : Query;
+        listing = await Forum.ListAsync(Board, search, Newest, PageNumber);
+        if (PageNumber > 1 && listing.Topics.Length == 0)
+        {
+            Navigation.NotFound();
+        }
+    }
+
+    private static string ReplyPreview(ForumReply reply)
+    {
+        var value = reply.IsMarkdown ? MarkdownRenderer.ToPlainText(reply.Body) : reply.Body;
+        var line = value.Split('\n', 2)[0].Trim();
+        return line.Length > 110 ? line[..110] + "…" : line;
+    }
+
+    private string ListUrl(bool newest, int page) => Navigation.GetUriWithQueryParameters(
+        Navigation.ToAbsoluteUri(CurrentPath).AbsoluteUri,
+        new Dictionary<string, object?> { ["sort"] = newest ? "new" : null, ["q"] = Query, ["page"] = page == 1 ? null : page });
+}

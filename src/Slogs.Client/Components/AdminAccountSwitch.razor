@@ -1,0 +1,48 @@
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<button class="@ButtonClass" type="button" role="@Role" aria-describedby="@(failed ? messageId : null)" disabled="@busy" @onclick="SwitchAsync">
+    @Ui[Exit ? "내 계정으로 돌아가기" : "관리 계정으로 전환"]
+</button>
+@if (failed)
+{
+    <span id="@messageId" class="slogs-account-switch-error" role="status">@Ui["요청을 처리하지 못했습니다. 잠시 후 다시 시도해 주세요."]</span>
+}
+
+@code {
+    [Parameter] public bool Exit { get; set; }
+    [Parameter] public string? ButtonClass { get; set; }
+    [Parameter] public string? Role { get; set; }
+
+    private readonly string messageId = $"account-switch-{Guid.NewGuid():N}";
+    private bool busy;
+    private bool failed;
+
+    private async Task SwitchAsync()
+    {
+        busy = true;
+        failed = false;
+        try
+        {
+            var method = Exit ? "slogsAuthApi.exitAdminMode" : "slogsAuthApi.enterAdminMode";
+            var result = await JS.InvokeAsync<SwitchResult>(method);
+            if (result.Ok)
+            {
+                Navigation.NavigateTo(Exit ? "/" : AdminDestinations.Home, forceLoad: true);
+                return;
+            }
+
+            failed = true;
+        }
+        catch (JSException)
+        {
+            failed = true;
+        }
+        finally
+        {
+            busy = false;
+        }
+    }
+
+    private sealed record SwitchResult(bool Ok);
+}

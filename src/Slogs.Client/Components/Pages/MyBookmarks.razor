@@ -2,18 +2,18 @@
 @inject SlogsAuthState AuthState
 @inject SlogsApiClient ApiClient
 @inject NavigationManager Navigation
-<PageTitle>저장한 로그</PageTitle>
-<SeoHead Title="저장한 로그 | slogs" Description="내가 저장한 slogs 로그를 다시 검색하고 이어 읽습니다." NoIndex="true" />
+<PageTitle>북마크</PageTitle>
+<SeoHead Title="북마크 | slogs" Description="북마크한 글을 모아 봅니다." NoIndex="true" />
 
 @if (CurrentUser is null)
 {
-    <p class="rounded-2xl border border-slate-200 bg-white p-4 text-slate-500">저장한 로그를 다시 열려면 지식 로그 홈으로 돌아가야 합니다. <a class="font-semibold underline" href="@GetLoginHref()">지식 로그로 돌아가기</a></p>
+    <p class="rounded-2xl border border-slate-200 bg-white p-4 text-slate-500">저장한 글을 보려면 로그인해야 합니다. <a class="font-semibold underline" href="@GetLoginHref()">@(Ui["로그인"])</a></p>
 }
 else
 {
     <div class="border-b border-slate-200 pb-4">
-        <h1 class="text-2xl font-bold text-slate-900">저장한 로그</h1>
-        <p class="mt-1 text-sm text-slate-500">저장한 로그를 한곳에 모아 다시 읽습니다.</p>
+        <h1 class="text-2xl font-bold text-slate-900">북마크</h1>
+        <p class="mt-1 text-sm text-slate-500">저장한 글을 한곳에 모아 다시 읽습니다.</p>
     </div>
 
     @if (!string.IsNullOrWhiteSpace(message))
@@ -26,18 +26,18 @@ else
         {
             <div class="slogs-post-list-empty grid min-h-64 place-items-center rounded-xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center md:col-span-2">
                 <div class="max-w-sm">
-                    <p class="text-sm font-semibold text-slate-700">아직 저장한 로그가 없습니다.</p>
-                    <p class="mt-2 text-sm leading-6 text-slate-500">공개 로그에서 다시 이어 읽을 로그를 저장하면 이곳에 모입니다.</p>
+                    <p class="text-sm font-semibold text-slate-700">아직 저장한 글이 없습니다.</p>
+                    <p class="mt-2 text-sm leading-6 text-slate-500">다시 읽고 싶은 글을 북마크하면 여기에 표시됩니다.</p>
                     <div class="mt-4 flex flex-wrap justify-center gap-2">
                         <a class="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-slate-800"
                            href="/post">
                             <SlogsIcon Name="search" Class="h-4 w-4" />
-                            공개 로그
+                            @(Ui["공개 글"])
                         </a>
                         <a class="inline-flex items-center gap-1.5 rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
                            href="/tag">
                             <SlogsIcon Name="bookmark" Class="h-4 w-4" />
-                            태그
+                            @(Ui["태그"])
                         </a>
                     </div>
                 </div>
@@ -60,13 +60,13 @@ else
                            href="@GetPostCommentsUrl(post)"
                            aria-label="@($"{post.CommentCount}개 댓글 보기")">
                             <SlogsIcon Name="message-circle" Class="h-4 w-4" />
-                            <span>댓글</span>
+                            <span>@(Ui["댓글"])</span>
                             <span class="min-w-4 text-center tabular-nums">@post.CommentCount</span>
                         </a>
                         <button class="rounded-full border border-rose-300 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-60"
                                 disabled="@(!string.IsNullOrWhiteSpace(pendingRemoveSlug) && pendingRemoveSlug == post.Slug)"
                                 type="button" @onclick="() => ToggleBookmark(post.Slug)">
-                            @((!string.IsNullOrWhiteSpace(pendingRemoveSlug) && pendingRemoveSlug == post.Slug) ? "저장 해제 중..." : "저장 해제")
+                            @((!string.IsNullOrWhiteSpace(pendingRemoveSlug) && pendingRemoveSlug == post.Slug) ? "저장 해제 중..." : Ui["저장 해제"])
                         </button>
                     </ActionContent>
                 </PostLogCard>
@@ -78,8 +78,8 @@ else
                             HasMore="@HasMoreBookmarks"
                             IsLoading="@isLoadingMoreBookmarks"
                             OnLoadMore="LoadMoreBookmarksAsync"
-                            ShowDoneText="@(allBookmarks.Count > PageSize)"
-                            DoneText="모든 저장한 로그를 불러왔습니다." />
+                            ShowDoneText="@(totalCount > PageSize)"
+                            DoneText="모든 저장한 글을 불러왔습니다." />
 }
 
 @code {
@@ -93,8 +93,7 @@ else
     private bool isLoadingMoreBookmarks;
     private string pendingRemoveSlug = string.Empty;
     private string message = string.Empty;
-    private string currentStateKey = string.Empty;
-    private bool HasMoreBookmarks => bookmarks.Count < allBookmarks.Count;
+    private bool HasMoreBookmarks => bookmarks.Count < totalCount;
 
     [PersistentState]
     public ListPageState<BlogPost>? PrerenderedState { get; set; }
@@ -120,14 +119,17 @@ else
             return;
         }
 
-        currentStateKey = PageStateKeyBuilder.FromNavigation(Navigation);
+        var currentStateKey = PageStateKeyBuilder.FromNavigation(Navigation);
         if (TryRestorePrerenderedState(currentStateKey))
         {
             return;
         }
 
         await LoadBookmarksAsync();
-        CapturePrerenderedState(currentStateKey);
+        if (!RendererInfo.IsInteractive)
+        {
+            CapturePrerenderedState(currentStateKey);
+        }
     }
 
     private async Task ToggleBookmark(string slug)
@@ -136,7 +138,7 @@ else
 
         if (CurrentUser is null)
         {
-            message = "저장한 로그를 바꾸려면 지식 로그 홈으로 돌아가야 합니다.";
+            message = "저장한 글을 바꾸려면 로그인해야 합니다.";
             Navigation.NavigateTo(GetLoginHref());
             return;
         }
@@ -154,13 +156,12 @@ else
             var wasBookmarked = bookmarks.Any(x => x.Slug.Equals(slug, StringComparison.OrdinalIgnoreCase));
             var newState = await ApiClient.ToggleBookmarkAsync(slug, CurrentUser.UserName);
             await LoadBookmarksAsync(Math.Max(bookmarks.Count, PageSize));
-            CapturePrerenderedState(currentStateKey);
 
             message = (wasBookmarked && !newState)
-                ? "저장한 로그에서 제거되었습니다."
+                ? "저장한 글에서 제거되었습니다."
                 : (!wasBookmarked && newState)
-                    ? "저장한 로그에 추가되었습니다."
-                    : "저장한 로그 변경에 실패했습니다.";
+                    ? "저장한 글에 추가되었습니다."
+                    : "북마크 변경에 실패했습니다.";
         }
         finally
         {
@@ -182,25 +183,28 @@ else
         isLoadingMoreBookmarks = false;
     }
 
-    private Task LoadMoreBookmarksAsync()
+    private async Task LoadMoreBookmarksAsync()
     {
         if (isLoadingMoreBookmarks || !HasMoreBookmarks)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         isLoadingMoreBookmarks = true;
         try
         {
-            bookmarks = allBookmarks.Take(Math.Min(allBookmarks.Count, bookmarks.Count + PageSize)).ToList();
-            CapturePrerenderedState(currentStateKey);
+            var nextCount = bookmarks.Count + PageSize;
+            if (allBookmarks.Count < totalCount)
+            {
+                await LoadBookmarksAsync(nextCount);
+                return;
+            }
+            bookmarks = allBookmarks.Take(nextCount).ToList();
         }
         finally
         {
             isLoadingMoreBookmarks = false;
         }
-
-        return Task.CompletedTask;
     }
 
     private string GetLoginHref()
@@ -231,25 +235,25 @@ else
         }
 
         bookmarks = PrerenderedState.Items;
-        allBookmarks = PrerenderedState.AllItems;
+        allBookmarks = bookmarks;
         totalCount = PrerenderedState.TotalCount;
         totalPages = PrerenderedState.TotalPages;
         message = PrerenderedState.Message ?? string.Empty;
         isLoadingMoreBookmarks = false;
+        PrerenderedState = null;
         return true;
     }
 
     private void CapturePrerenderedState(string stateKey)
     {
-        PrerenderedState = new ListPageState<BlogPost>
+        PrerenderedState = PageSnapshot.ForPrerender(new ListPageState<BlogPost>
         {
             StateKey = stateKey,
-            Items = bookmarks.ToList(),
-            AllItems = allBookmarks.ToList(),
+            Items = bookmarks.Select(PostListSnapshot.Create).ToList(),
             TotalCount = totalCount,
             TotalPages = totalPages,
             Message = message
-        };
+        }, SlogsJsonSerializerContext.Default.ListPageStateBlogPost);
     }
 
 }

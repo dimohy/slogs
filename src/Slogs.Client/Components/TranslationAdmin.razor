@@ -1,0 +1,59 @@
+@inject IJSRuntime JS
+
+<section class="space-y-4 rounded-lg border border-slate-200 bg-white p-4">
+    @if (state is not null)
+    {
+        <fieldset disabled="@busy" class="grid gap-3">
+            <label><input type="checkbox" @bind="enabled" /> @Ui["대기 중인 번역 처리"]</label>
+            <label>@Ui["채팅 번역 모델"]
+                <select class="rounded border p-1" @bind="chatModel">
+                    @foreach (var model in Choices(state.ChatModel)) { <option value="@model">@model</option> }
+                </select>
+            </label>
+            <label>@Ui["게시물·댓글 번역 모델"]
+                <select class="rounded border p-1" @bind="publicationModel">
+                    @foreach (var model in Choices(state.PublicationModel)) { <option value="@model">@model</option> }
+                </select>
+            </label>
+            <p>@Ui.Format("채팅 대기 {0}건 · 게시물과 댓글 대기 {1}건 · 이 중 재시도 {2}건", state.ChatQueued, state.ContentQueued, state.Failed)</p>
+            <p>@Ui["처리를 멈춰도 새 글은 대기열에 쌓입니다. 변경한 설정은 다음 작업부터 적용됩니다."]</p>
+            <button class="forum-button w-fit" type="button" @onclick="SaveAsync">@Ui["저장"]</button>
+        </fieldset>
+    }
+    <button class="underline" type="button" disabled="@busy" @onclick="LoadAsync">@Ui["새로고침"]</button>
+    <p role="status">@message</p>
+</section>
+
+@code {
+    private TranslationAdminState? state;
+    private bool busy, enabled;
+    private string chatModel = "", publicationModel = "", message = "";
+
+    private IEnumerable<string> Choices(string current) => state!.Models.Append(current).Distinct().Order();
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender) return;
+        await LoadAsync();
+        StateHasChanged();
+    }
+
+    private Task LoadAsync() => RequestAsync(null);
+    private Task SaveAsync() => RequestAsync(new TranslationSettings(enabled, chatModel, publicationModel, state!.Version));
+
+    private async Task RequestAsync(TranslationSettings? changes)
+    {
+        busy = true;
+        try
+        {
+            var payload = changes is null ? null : System.Text.Json.JsonSerializer.Serialize(changes, SlogsJsonSerializerContext.Default.TranslationSettings);
+            var json = await JS.InvokeAsync<string>("slogsTranslationAdmin", payload);
+            state = System.Text.Json.JsonSerializer.Deserialize(json, SlogsJsonSerializerContext.Default.TranslationAdminState)!;
+            (enabled, chatModel, publicationModel) = (state.Enabled, state.ChatModel, state.PublicationModel);
+            message = changes is null ? "" : Ui["저장했습니다."];
+        }
+        catch (JSDisconnectedException) { return; }
+        catch (JSException) { message = Ui["번역 설정을 확인하지 못했습니다. 새로고침한 뒤 다시 시도해 주세요."]; }
+        finally { busy = false; }
+    }
+}

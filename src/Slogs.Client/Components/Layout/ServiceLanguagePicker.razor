@@ -1,0 +1,27 @@
+@inject NavigationManager Navigation
+
+<details class="slogs-language-picker">
+    <summary aria-label="@(Ui["표시 언어"] + " · " + PostLanguages.Label(Ui.Language))" title="@Ui["표시 언어"]">
+        <span aria-hidden="true">@ShortLabel</span>
+        <span class="language-chevron" aria-hidden="true"></span>
+    </summary>
+    <div class="slogs-language-picker__options">
+        @foreach (var language in PostLanguages.Supported)
+        {
+            <a href="@Link(language)" lang="@language"
+               aria-current="@(language == Ui.Language ? "true" : null)"
+               data-enhance-nav="false">@PostLanguages.Label(language)</a>
+        }
+        <a href="@Link("browser")" data-enhance-nav="false">@Ui["브라우저 언어 사용"]</a>
+    </div>
+</details>
+
+@code {
+    private string ShortLabel => Ui.Language switch
+    {
+        PostLanguages.Korean => "한", PostLanguages.Japanese => "日", PostLanguages.SimplifiedChinese => "中", _ => "EN"
+    };
+
+    private string Link(string language) =>
+        $"/language?locale={Uri.EscapeDataString(language)}&returnUrl={Uri.EscapeDataString(new Uri(Navigation.GetUriWithQueryParameter("lang", (string?)null)).PathAndQuery)}";
+}

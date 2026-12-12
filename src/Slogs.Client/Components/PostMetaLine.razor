@@ -15,7 +15,7 @@
     {
         <span class="inline-flex items-center gap-1">
             <SlogsIcon Name="clock" Class="h-3.5 w-3.5" />
-            <span>@($"{Post.ReadTimeMinutes}분")</span>
+            <span>@Ui.Format("{0}분", Post.ReadTimeMinutes)</span>
         </span>
     }
     @if (ShowLikes)
@@ -34,7 +34,7 @@
     }
     @if (ShowViews)
     {
-        <span class="inline-flex items-center gap-1" title="조회">
+        <span class="inline-flex items-center gap-1" title="@(Ui["조회"])">
             <SlogsIcon Name="eye" Class="h-3.5 w-3.5" />
             <span>@FormatRecallAccessCount(Post.ViewCount)</span>
         </span>
@@ -44,7 +44,7 @@
         @foreach (var series in Post.Series)
         {
             <a class="rounded-full border border-slate-200 px-2 py-0.5 text-xs font-semibold text-slate-600 hover:bg-slate-50"
-               href="@($"/series/{Uri.EscapeDataString(series)}")">로그 시리즈: @series</a>
+               href="@($"/series/{Uri.EscapeDataString(series)}")">시리즈: @(Post.Label(series))</a>
         }
     }
 </div>

@@ -1,0 +1,34 @@
+@inject NavigationManager Navigation
+
+@if (AvailableLanguages.Count != 0)
+{
+    @if (AvailableLanguages.Count == 1)
+    {
+        <span class="post-language-single" lang="@AvailableLanguages[0]">@PostLanguages.Label(AvailableLanguages[0])</span>
+    }
+    else
+    {
+        <details class="slogs-language-picker post-language-picker">
+            <summary aria-label="@(Ui["글 언어"] + " · " + PostLanguages.Label(SelectedLanguage ?? Ui.Language))">
+                <span lang="@SelectedLanguage">@PostLanguages.Label(SelectedLanguage ?? Ui.Language)</span>
+                <span class="language-chevron" aria-hidden="true"></span>
+            </summary>
+            <nav class="slogs-language-picker__options" aria-label="@Ui["글 언어"]" data-enhance-nav="false">
+            @foreach (var language in AvailableLanguages)
+            {
+                <a class="post-language-option" lang="@language" hreflang="@language"
+                   aria-current="@(language == SelectedLanguage ? "true" : null)"
+                   href="@Navigation.GetUriWithQueryParameter("lang", language)">@PostLanguages.Label(language)</a>
+            }
+            </nav>
+        </details>
+    }
+}
+
+@code {
+    [Parameter, EditorRequired]
+    public IReadOnlyList<string> AvailableLanguages { get; set; } = [];
+
+    [Parameter]
+    public string? SelectedLanguage { get; set; }
+}

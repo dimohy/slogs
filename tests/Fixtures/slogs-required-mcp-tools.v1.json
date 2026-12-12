@@ -2,6 +2,44 @@
   "schemaVersion": "1.0.0",
   "requiredToolTypes": [
     {
+      "typeName": "LlmWikiMcpTools",
+      "tools": [
+        "llm_wiki_workflow_catalog",
+        "llm_wiki_prepare_workflow",
+        "llm_wiki_validate_capture_completion",
+        "llm_wiki_assess_correction",
+        "llm_wiki_commit_correction",
+        "llm_wiki_check_correction_turn",
+        "llm_wiki_pending_corrections",
+        "llm_wiki_memory_activity",
+        "llm_wiki_delete",
+        "llm_wiki_session_corrections",
+        "llm_wiki_validate_session_corrections",
+        "llm_wiki_validate_recall_application",
+        "llm_wiki_validate_sop_review",
+        "llm_wiki_prepare_progress_report",
+        "llm_wiki_repair_progress_report",
+        "llm_wiki_list_attachments",
+        "llm_wiki_upload_template",
+        "llm_wiki_read_attachment",
+        "llm_wiki_delete_attachment"
+      ]
+    },
+    {
+      "typeName": "SlogsForumMcpTools",
+      "tools": [
+        "slogs_forum_publish_topic",
+        "slogs_forum_update_topic"
+      ]
+    },
+    {
+      "typeName": "SlogsTranslationMcpTools",
+      "tools": [
+        "slogs_group_public_translations",
+        "slogs_add_public_translations"
+      ]
+    },
+    {
       "typeName": "OrganizationCorpusMcpTools",
       "tools": [
         "org_wiki_corpus_status",

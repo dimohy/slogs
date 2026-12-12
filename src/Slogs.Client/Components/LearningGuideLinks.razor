@@ -1,0 +1,19 @@
+@inject NavigationManager Navigation
+
+<ul class="space-y-2">
+    @foreach (var guide in SlogsLearningGuide.All)
+    {
+        if (guide.Path != CurrentPath)
+        {
+            <li><a class="font-semibold underline" href="@GuideLink(guide.Path)">@Ui[guide.Title]</a></li>
+        }
+    }
+</ul>
+
+@code {
+    [Parameter] public string? CurrentPath { get; set; }
+    [Parameter] public string? Language { get; set; }
+
+    private string GuideLink(string path) =>
+        PostLanguages.Link(SlogsSite.ForumLink(new Uri(Navigation.BaseUri), path), Language ?? Ui.Language);
+}

@@ -1,0 +1,26 @@
+@if (SelectedLanguage is { } current)
+{
+    <div class="post-language-picker" role="group" aria-label="@(Ui["수정할 언어"])">
+        <span class="post-language-label">@(Ui["수정할 언어"])</span>
+        @if (Languages.Count <= 1)
+        {
+            <span class="post-language-option" lang="@current" aria-current="true">@PostLanguages.Label(current)</span>
+        }
+        else
+        {
+            @foreach (var language in Languages)
+            {
+                <button class="post-language-option" type="button" lang="@language"
+                        aria-current="@(language == current ? "true" : null)" disabled="@Disabled"
+                        @onclick="() => Selected.InvokeAsync(language)">@PostLanguages.Label(language)</button>
+            }
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public IReadOnlyList<string> Languages { get; set; } = [];
+    [Parameter] public string? SelectedLanguage { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public EventCallback<string> Selected { get; set; }
+}

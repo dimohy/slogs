@@ -12,21 +12,19 @@ public sealed class RouteIdentitySmokeTests
 
         foreach (var text in new[]
         {
-            "로그",
-            "지식 로그 홈",
-            "내 지식",
-            "내 지식 로그",
+            "슬로그 홈",
+            "최신 글",
+            "내 기록",
+            "내 글",
             "비공개 기억",
             "LLM Wiki · MCP",
             "Slogs Skills",
             "내 기억 검색",
             "저장",
             "공감",
-            "공개",
-            "대표 태그",
             "태그",
-            "슬로거 홈",
-            "로그 시리즈"
+            "슬로거",
+            "시리즈"
         })
         {
             Assert.Contains(text, navMenu);
@@ -57,7 +55,7 @@ public sealed class RouteIdentitySmokeTests
             Assert.Contains(href, navMenu);
         }
 
-        Assert.DoesNotContain("블로그", navMenu);
+        Assert.Contains("aria-label=\"@(Ui[\"슬로그 메뉴\"])\"", navMenu);
         Assert.DoesNotContain("글 관리", navMenu);
         Assert.DoesNotContain("글 목록", navMenu);
     }
@@ -82,13 +80,13 @@ public sealed class RouteIdentitySmokeTests
     {
         var routes = new[]
         {
-            ("Profile.razor", "/me", "내 지식 로그"),
-            ("MyBookmarks.razor", "/me/bookmarks", "저장한 로그"),
-            ("MyLikes.razor", "/me/likes", "공감한 로그"),
+            ("Profile.razor", "/me", "내 글"),
+            ("MyBookmarks.razor", "/me/bookmarks", "북마크"),
+            ("MyLikes.razor", "/me/likes", "좋아요한 글"),
             ("Settings.razor", "/me/settings", "연결"),
             ("LlmWikiSearch.razor", "/me/llm-wiki/search", "검색"),
-            ("WritePost.razor", "/write", "게시전 로그 남기기"),
-            ("EditPost.razor", "/edit/{Slug}", "로그 정리")
+            ("WritePost.razor", "/write", "글쓰기"),
+            ("EditPost.razor", "/edit/{Slug}", "글 수정")
         };
 
         foreach (var (fileName, route, identityText) in routes)
@@ -179,13 +177,13 @@ public sealed class RouteIdentitySmokeTests
     {
         var writerPage = File.ReadAllText(FindRepoFile("src", "Slogs.Client", "Components", "Pages", "WriterPage.razor"));
 
-        Assert.Contains("공개 지식 로그 홈", writerPage);
+        Assert.Contains("블로그", writerPage);
         Assert.Contains("지식 요약", writerPage);
-        Assert.Contains("공개 로그 스트림", writerPage);
+        Assert.Contains("작성한 글", writerPage);
         Assert.Contains("<PostFlowSignals Post=\"featuredPost\"", writerPage);
         Assert.Contains("<PostLogCard @key=\"post.Id\"", writerPage);
         Assert.Contains("ShowAuthor=\"false\"", writerPage);
-        Assert.Contains("DraftActionText=\"게시전 로그 정리\"", writerPage);
+        Assert.Contains("DraftActionText=\"@(Ui[\"초안 정리\"])\"", writerPage);
         Assert.DoesNotContain("public knowledge-log home", writerPage);
         Assert.DoesNotContain("aria-label=\"@GetPostCardAriaLabel(post)\"", writerPage);
         Assert.DoesNotContain("<PostActionBar Post=\"post\"", writerPage);

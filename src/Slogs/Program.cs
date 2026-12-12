@@ -30,6 +30,7 @@ builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.TypeInfoResolverChain.Insert(0, SlogsJsonSerializerContext.Default);
 });
 builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<ContentLanguage>();
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders =
@@ -123,7 +124,17 @@ var connectionString = builder.Configuration.GetConnectionString("SlogsDatabase"
     ?? "Host=localhost;Port=54329;Database=slogs;Username=slogs;Password=slogs_dev_password";
 builder.Services.AddDbContextFactory<SlogsDbContext>(options => options.UseNpgsql(connectionString));
 builder.Services.AddOrganizationPlatform(connectionString, builder.Configuration, builder.Environment);
+builder.Services.AddDbContextFactory<ForumDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddDbContextFactory<ChatDbContext>(options => options.UseNpgsql(connectionString));
+builder.Services.AddSingleton<ChatUpdates>();
+builder.Services.AddSingleton(services => new ChatPresence(TimeProvider.System, services.GetRequiredService<ChatUpdates>()));
+builder.Services.AddScoped<ChatService>();
+builder.Services.AddChatLimits();
+builder.Services.AddContentLinkClicks();
+builder.Services.AddScoped<ForumService>();
+builder.Services.AddScoped<IForumQueries>(services => services.GetRequiredService<ForumService>());
 builder.Services.AddScoped<BlogService>();
+builder.Services.AddScoped<PublicCrawlerContent>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<EditorImageStorage>();
 builder.Services.AddScoped<PostImageService>();
@@ -162,6 +173,8 @@ builder.Services.AddMcpServer()
     .WithTools<LlmWikiMcpTools>()
     .WithTools<SkillRegistryMcpTools>()
     .WithTools<SlogsPostMcpTools>()
+    .WithTools<SlogsForumMcpTools>()
+    .WithTools<SlogsTranslationMcpTools>()
     .WithTools<KnowledgeCorpusMcpTools>()
     .WithTools<OrganizationWikiMcpTools>()
     .WithTools<OrganizationCorpusMcpTools>();
@@ -195,6 +208,37 @@ builder.Services.AddHttpClient<OrganizationApiClient>((serviceProvider, httpClie
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+var spaceRedirectsEnabled = app.Configuration.GetValue<bool>("Slogs:EnableSpaceRedirects");
+app.Use((context, next) =>
+{
+    var request = context.Request;
+    var isReadRequest = HttpMethods.IsGet(request.Method) || HttpMethods.IsHead(request.Method);
+    if (isReadRequest && request.Path.Equals(new PathString("/me/llm-wiki"), StringComparison.OrdinalIgnoreCase))
+    {
+        // A redirect without a fragment preserves old #search bookmarks for the guide to handle.
+        context.Response.Redirect("/llm-wiki" + request.QueryString.ToUriComponent(), permanent: true);
+        return Task.CompletedTask;
+    }
+
+    if (spaceRedirectsEnabled && isReadRequest)
+    {
+        var host = request.Host.Host;
+        var path = request.Path.Value ?? "/";
+        var targetOrigin = SlogsSite.IsForumHost(host) && SlogsSite.IsLegacySpacePath(path)
+            ? SlogsSite.SpaceOrigin
+            : SlogsSite.IsSpaceHost(host)
+                && (SlogsSite.IsForumPath(path) || SlogsLearningGuide.Find(path) is not null)
+                ? SlogsSite.ForumOrigin : null;
+
+        if (targetOrigin is not null)
+        {
+            context.Response.Redirect(targetOrigin + request.Path.ToUriComponent() + request.QueryString.ToUriComponent(), permanent: true);
+            return Task.CompletedTask;
+        }
+    }
+
+    return next(context);
+});
 var publicBaseUri = GetConfiguredPublicBaseUri(app.Configuration)
     ?? (app.Environment.IsProduction() ? new Uri(DefaultProductionPublicBaseUrl) : null);
 if (publicBaseUri is not null)
@@ -202,6 +246,11 @@ if (publicBaseUri is not null)
     app.Logger.LogInformation("Using public base URL {PublicBaseUrl}.", publicBaseUri);
     app.Use((httpContext, next) =>
     {
+        if (SlogsSite.IsSpaceHost(httpContext.Request.Host.Host))
+        {
+            return next(httpContext);
+        }
+
         httpContext.Request.Scheme = publicBaseUri.Scheme;
         httpContext.Request.Host = ToHostString(publicBaseUri);
         httpContext.Request.PathBase = ToPathBase(publicBaseUri);
@@ -210,19 +259,22 @@ if (publicBaseUri is not null)
     });
 }
 
+app.UseMiddleware<TranslationRedirects>();
+
 app.Use(async (httpContext, next) =>
 {
     if (ShouldExposeLlmsDiscoveryHeaders(httpContext.Request))
     {
         httpContext.Response.OnStarting(() =>
         {
-            httpContext.Response.Headers["Link"] = string.Join(", ", [
-                $"</feed.xml>; rel=\"alternate\"; type=\"application/rss+xml\"; title=\"{SeoMetadata.PublicFeedTitle} RSS\"",
-                $"</atom.xml>; rel=\"alternate\"; type=\"application/atom+xml\"; title=\"{SeoMetadata.PublicFeedTitle} Atom\"",
-                $"</feed.json>; rel=\"alternate\"; type=\"application/feed+json\"; title=\"{SeoMetadata.PublicFeedTitle} JSON\"",
+            var title = SlogsSite.IsSpaceHost(httpContext.Request.Host.Host) ? SeoMetadata.PublicFeedTitle : SeoMetadata.ForumFeedTitle;
+            httpContext.Response.Headers.Append("Link", string.Join(", ", [
+                $"</feed.xml>; rel=\"alternate\"; type=\"application/rss+xml\"; title=\"{title} RSS\"",
+                $"</atom.xml>; rel=\"alternate\"; type=\"application/atom+xml\"; title=\"{title} Atom\"",
+                $"</feed.json>; rel=\"alternate\"; type=\"application/feed+json\"; title=\"{title} JSON\"",
                 "</llms.txt>; rel=\"alternate llms-txt\"; type=\"text/markdown\"; title=\"llms.txt\"",
                 "</llms-full.txt>; rel=\"alternate llms-full-txt\"; type=\"text/markdown\"; title=\"llms-full.txt\""
-            ]);
+            ]));
             httpContext.Response.Headers["X-Llms-Txt"] = "/llms.txt";
             return Task.CompletedTask;
         });
@@ -234,7 +286,6 @@ app.Use(async (httpContext, next) =>
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
-    app.UseWebAssemblyDebugging();
 }
 else
 {
@@ -328,9 +379,14 @@ app.Use(async (httpContext, next) =>
     await next(httpContext);
 });
 app.UseAuthorization();
+app.UseRateLimiter();
 app.UseAntiforgery();
 
 app.MapSlogsApi();
+app.MapForum();
+app.MapContentLinkClicks();
+app.MapChat();
+app.MapTranslationAdmin();
 app.MapOrganizationApi();
 app.MapOrganizationOidcEndpoints();
 app.MapMcp("/mcp").RequireAuthorization();
@@ -401,6 +457,35 @@ app.MapPost("/auth/register", async (HttpContext httpContext, AuthService authSe
         return Results.Redirect(BuildAuthRedirect("/register", returnUrl, MapRegisterErrorCode(ex.Message)));
     }
 }).DisableAntiforgery();
+
+app.MapGet("/language", (HttpContext httpContext, string? locale, string? returnUrl) =>
+{
+    var request = httpContext.Request;
+    var cookie = new CookieOptions
+    {
+        Path = "/",
+        Domain = SlogsSite.IsForumHost(request.Host.Host) || SlogsSite.IsSpaceHost(request.Host.Host)
+            ? SlogsSite.ForumHost
+            : null,
+        MaxAge = TimeSpan.FromDays(365),
+        SameSite = SameSiteMode.Lax,
+        Secure = request.IsHttps,
+        HttpOnly = true,
+        IsEssential = true
+    };
+    httpContext.Response.Headers.CacheControl = "no-store";
+    if (locale == "browser")
+    {
+        httpContext.Response.Cookies.Delete(ContentLanguage.CookieName, cookie);
+    }
+    else
+    {
+        var selected = PostLanguages.BrowserChoice(locale) ?? ContentLanguage.Default;
+        httpContext.Response.Cookies.Append(ContentLanguage.CookieName, selected, cookie);
+    }
+
+    return Results.LocalRedirect(NormalizeLocalReturnUrl(returnUrl, "/"));
+});
 
 app.MapGet("/auth/google", (HttpContext httpContext) =>
 {
@@ -557,9 +642,10 @@ app.MapPost("/editor/images", async (
 
 var getAndHeadMethods = new[] { HttpMethods.Get, HttpMethods.Head };
 
-app.MapMethods("/robots.txt", getAndHeadMethods, () =>
+app.MapMethods("/robots.txt", getAndHeadMethods, (HttpRequest request) =>
 {
-    return Results.Text(SeoMetadata.BuildRobotsTxt(DefaultProductionPublicBaseUrl), "text/plain; charset=utf-8");
+    var origin = SlogsSite.SitemapOrigin(request.Host.Host);
+    return Results.Text(SeoMetadata.BuildRobotsTxt(origin), "text/plain; charset=utf-8");
 });
 
 app.MapMethods(SlogsMcpPolicyPrompt.PublicPath, getAndHeadMethods, async (HttpContext httpContext, SlogsMcpPolicyPromptService promptService) =>
@@ -587,191 +673,87 @@ app.MapMethods(SlogsMcpPolicyPrompt.EnglishPublicPath, getAndHeadMethods, async 
 app.MapMethods(SlogsMcpPolicyPrompt.VersionPath, getAndHeadMethods, async (HttpContext httpContext, SlogsMcpPolicyPromptService promptService) =>
 {
     httpContext.Response.Headers.CacheControl = "no-cache";
+    httpContext.Response.Headers["X-Robots-Tag"] = "noindex";
     return Results.Text(
         $"{(await promptService.GetAsync()).Version}\n",
         "text/plain; charset=utf-8");
 });
 
-app.MapMethods("/llms.txt", getAndHeadMethods, async (
-    HttpContext httpContext,
-    BlogService blogService) =>
+foreach (var (path, english) in new[] { (SlogsMcpSetupGuide.KoreanPath, false), (SlogsMcpSetupGuide.EnglishPath, true) })
 {
-    var posts = await blogService.GetLatestAsync(500);
-    var tags = await blogService.GetTagCloudAsync(100);
-    var series = await blogService.GetSeriesCloudAsync(100);
-    var authors = await blogService.GetAuthorCloudAsync(100);
-
-    httpContext.Response.Headers.CacheControl = "public, max-age=600";
-    return Results.Text(
-        SeoMetadata.BuildLlmsTxt(DefaultProductionPublicBaseUrl, posts, tags, series, authors),
-        "text/markdown; charset=utf-8");
-});
-
-app.MapMethods("/.well-known/llms.txt", getAndHeadMethods, async (
-    HttpContext httpContext,
-    BlogService blogService) =>
-{
-    var posts = await blogService.GetLatestAsync(500);
-    var tags = await blogService.GetTagCloudAsync(100);
-    var series = await blogService.GetSeriesCloudAsync(100);
-    var authors = await blogService.GetAuthorCloudAsync(100);
-
-    httpContext.Response.Headers.CacheControl = "public, max-age=600";
-    return Results.Text(
-        SeoMetadata.BuildLlmsTxt(DefaultProductionPublicBaseUrl, posts, tags, series, authors),
-        "text/markdown; charset=utf-8");
-});
-
-app.MapMethods("/llms-full.txt", getAndHeadMethods, async (
-    HttpContext httpContext,
-    BlogService blogService) =>
-{
-    var posts = await blogService.GetLatestAsync(500);
-
-    httpContext.Response.Headers.CacheControl = "public, max-age=600";
-    return Results.Text(
-        SeoMetadata.BuildLlmsFullTxt(DefaultProductionPublicBaseUrl, posts),
-        "text/markdown; charset=utf-8");
-});
-
-app.MapMethods("/.well-known/llms-full.txt", getAndHeadMethods, async (
-    HttpContext httpContext,
-    BlogService blogService) =>
-{
-    var posts = await blogService.GetLatestAsync(500);
-
-    httpContext.Response.Headers.CacheControl = "public, max-age=600";
-    return Results.Text(
-        SeoMetadata.BuildLlmsFullTxt(DefaultProductionPublicBaseUrl, posts),
-        "text/markdown; charset=utf-8");
-});
-
-app.MapMethods("/feed.xml", getAndHeadMethods, async (
-    HttpContext httpContext,
-    BlogService blogService) =>
-{
-    var posts = await blogService.GetLatestAsync(500);
-
-    httpContext.Response.Headers.CacheControl = "public, max-age=600";
-    return Results.Text(
-        SeoMetadata.BuildRssFeedXml(DefaultProductionPublicBaseUrl, posts),
-        "application/rss+xml; charset=utf-8");
-});
-
-app.MapMethods("/rss.xml", getAndHeadMethods, async (
-    HttpContext httpContext,
-    BlogService blogService) =>
-{
-    var posts = await blogService.GetLatestAsync(500);
-
-    httpContext.Response.Headers.CacheControl = "public, max-age=600";
-    return Results.Text(
-        SeoMetadata.BuildRssFeedXml(DefaultProductionPublicBaseUrl, posts),
-        "application/rss+xml; charset=utf-8");
-});
-
-app.MapMethods("/atom.xml", getAndHeadMethods, async (
-    HttpContext httpContext,
-    BlogService blogService) =>
-{
-    var posts = await blogService.GetLatestAsync(500);
-
-    httpContext.Response.Headers.CacheControl = "public, max-age=600";
-    return Results.Text(
-        SeoMetadata.BuildAtomFeedXml(DefaultProductionPublicBaseUrl, posts),
-        "application/atom+xml; charset=utf-8");
-});
-
-app.MapMethods("/feed.json", getAndHeadMethods, async (
-    HttpContext httpContext,
-    BlogService blogService) =>
-{
-    var posts = await blogService.GetLatestAsync(500);
-
-    httpContext.Response.Headers.CacheControl = "public, max-age=600";
-    return Results.Text(
-        SeoMetadata.BuildJsonFeed(DefaultProductionPublicBaseUrl, posts),
-        "application/feed+json; charset=utf-8");
-});
-
-app.MapMethods("/@{author}/{slug}.md", getAndHeadMethods, async (
-    HttpContext httpContext,
-    BlogService blogService,
-    string author,
-    string slug) =>
-{
-    var post = await blogService.GetBySlugAsync(slug);
-    if (post is null || post.IsDraft || !post.Author.Equals(author, StringComparison.OrdinalIgnoreCase))
+    app.MapMethods(path, getAndHeadMethods, (HttpContext context) =>
     {
-        return Results.NotFound();
-    }
+        context.Response.Headers.CacheControl = "no-cache";
+        return Results.Text(SlogsMcpSetupGuide.Build(english), "text/markdown; charset=utf-8");
+    });
+}
 
-    httpContext.Response.Headers.CacheControl = "public, max-age=600";
-    return Results.Text(
-        SeoMetadata.BuildPostMarkdown(DefaultProductionPublicBaseUrl, post),
-        "text/markdown; charset=utf-8");
-});
-
-app.MapMethods("/post/{slug}.md", getAndHeadMethods, async (
-    HttpContext httpContext,
-    BlogService blogService,
-    string slug) =>
-{
-    var post = await blogService.GetBySlugAsync(slug);
-    if (post is null || post.IsDraft)
+app.MapMethods("/prompts/slogs-policy/{documentId}.{language}.md", getAndHeadMethods,
+    (string documentId, string language, HttpContext context) =>
     {
-        return Results.NotFound();
-    }
+        if (!SlogsPolicyDocuments.DocumentIds.Contains(documentId, StringComparer.Ordinal) || language is not ("ko" or "en"))
+            return Results.NotFound();
+        context.Response.Headers.CacheControl = "no-cache";
+        return Results.Text(SlogsPolicyDocuments.Read(documentId, language), "text/markdown; charset=utf-8");
+    });
 
-    httpContext.Response.Headers.CacheControl = "public, max-age=600";
-    return Results.Text(
-        SeoMetadata.BuildPostMarkdown(DefaultProductionPublicBaseUrl, post),
-        "text/markdown; charset=utf-8");
-});
+app.MapPublicCrawlerContent();
 
 app.MapMethods("/sitemap.xml", getAndHeadMethods, async (
-    BlogService blogService) =>
+    HttpRequest request, int? page, BlogService blogService, ForumService forumService, CancellationToken cancellationToken) =>
 {
-    var posts = await blogService.GetLatestAsync(500);
-    var tags = await blogService.GetTagCloudAsync(200);
-    var series = await blogService.GetSeriesCloudAsync(200);
-    var authors = await blogService.GetAuthorCloudAsync(200);
+    var origin = SlogsSite.SitemapOrigin(request.Host.Host);
+    const int groupsPerPage = 5000; // A group has at most four editions and the language selector URL.
+    var forum = origin == SlogsSite.ForumOrigin;
+    var groupCount = forum ? await forumService.CountPublicSitemapTopicsAsync(cancellationToken)
+        : await blogService.CountPublicSitemapPostsAsync(cancellationToken);
+    var pages = Math.Max(1, (int)Math.Ceiling((double)groupCount / groupsPerPage));
+    if (page is null && pages > 1)
+        return Results.Text(SeoMetadata.BuildSitemapIndex(origin, pages), "application/xml; charset=utf-8");
+    if (page is < 1 || page > pages)
+        return Results.NotFound();
 
-    var entries = new List<SitemapEntry>
+    var skip = ((page ?? 1) - 1) * groupsPerPage;
+    var entries = new List<SitemapEntry>();
+    if (skip == 0)
+        entries.Add(new("/", ChangeFrequency: "daily", Priority: 1.0m));
+    if (skip == 0 && forum)
     {
-        new("/", DateTime.UtcNow, "daily", 1.0m),
-        new("/recent", DateTime.UtcNow, "daily", 0.9m),
-        new("/trending", DateTime.UtcNow, "daily", 0.9m),
-        new("/recommended", DateTime.UtcNow, "daily", 0.8m),
-        new("/post", DateTime.UtcNow, "daily", 0.8m),
-        new("/tag", DateTime.UtcNow, "weekly", 0.7m),
-        new("/series", DateTime.UtcNow, "weekly", 0.7m),
-        new("/writer", DateTime.UtcNow, "weekly", 0.7m)
-    };
+        entries.Add(new("/start", Priority: 0.8m));
+        entries.Add(new("/llm-wiki", Priority: 0.8m));
+        entries.Add(new("/skills", Priority: 0.8m));
+        entries.AddRange(SlogsLearningGuide.All.SelectMany(guide =>
+            SeoMetadata.PublicEditionEntries(new(guide.Path, ChangeFrequency: "monthly"), PostLanguages.Supported)));
+        entries.AddRange(ForumBoards.Public.Select(board => new SitemapEntry(
+            ForumBoards.BoardPath(board.Key), ChangeFrequency: "daily", Priority: 0.8m)));
+    }
+    else if (skip == 0)
+    {
+        entries.AddRange([
+            new("/recent", ChangeFrequency: "daily", Priority: 0.9m),
+            new("/trending", ChangeFrequency: "daily", Priority: 0.9m),
+            new("/recommended", ChangeFrequency: "daily", Priority: 0.8m),
+            new("/post", ChangeFrequency: "daily", Priority: 0.8m),
+            new("/tag", Priority: 0.7m),
+            new("/series", Priority: 0.7m),
+            new("/writer", Priority: 0.7m)
+        ]);
 
-    entries.AddRange(posts.Select(post => new SitemapEntry(
-        $"/@{Uri.EscapeDataString(post.Author)}/{Uri.EscapeDataString(post.Slug)}",
-        post.UpdatedAt,
-        "weekly",
-        0.9m)));
-    entries.AddRange(tags.Select(tag => new SitemapEntry(
-        $"/tag/{Uri.EscapeDataString(tag.Tag)}",
-        DateTime.UtcNow,
-        "weekly",
-        0.7m)));
-    entries.AddRange(series.Select(item => new SitemapEntry(
-        $"/series/{Uri.EscapeDataString(item.Series)}",
-        DateTime.UtcNow,
-        "weekly",
-        0.7m)));
-    entries.AddRange(authors.Select(author => author.Author).Distinct(StringComparer.OrdinalIgnoreCase)
-        .Select(author => new SitemapEntry(
-            $"/@{Uri.EscapeDataString(author)}",
-            DateTime.UtcNow,
-            "weekly",
-            0.8m)));
+        var tags = await blogService.GetTagCloudAsync(200);
+        var series = await blogService.GetSeriesCloudAsync(200);
+        var authors = await blogService.GetAuthorCloudAsync(200);
 
-    return Results.Text(SeoMetadata.BuildSitemapXml(DefaultProductionPublicBaseUrl, entries), "application/xml; charset=utf-8");
+        entries.AddRange(tags.Select(tag => new SitemapEntry(
+            $"/tag/{Uri.EscapeDataString(tag.Tag)}", Priority: 0.7m)));
+        entries.AddRange(series.Select(item => new SitemapEntry(
+            $"/series/{Uri.EscapeDataString(item.Series)}", Priority: 0.7m)));
+        entries.AddRange(authors.Select(author => new SitemapEntry(
+            $"/@{Uri.EscapeDataString(author.Author)}", Priority: 0.8m)));
+    }
+
+    entries.AddRange(forum ? await forumService.GetPublicSitemapEntriesAsync(groupsPerPage, cancellationToken, skip)
+        : await blogService.GetPublicSitemapEntriesAsync(skip, groupsPerPage, cancellationToken));
+    return Results.Text(SeoMetadata.BuildSitemapXml(origin, entries), "application/xml; charset=utf-8");
 });
 
 app.MapStaticAssets();
@@ -837,6 +819,14 @@ if (!app.Configuration.GetValue("Slogs:SkipDbInitializer", false))
 {
     await SlogsDbInitializer.InitializeAsync(app.Services);
     await OrganizationDbInitializer.InitializeAsync(app.Services);
+    await ForumDbContext.InitializeAsync(app.Services);
+    await ChatDbContext.InitializeAsync(app.Services);
+    await using var translationScope = app.Services.CreateAsyncScope();
+    var factory = translationScope.ServiceProvider.GetRequiredService<IDbContextFactory<SlogsDbContext>>();
+    await using var translationDb = await factory.CreateDbContextAsync();
+    await translationDb.Database.ExecuteSqlRawAsync(ContentLinkClicks.CreateTable);
+    using var translationSql = new StreamReader(typeof(SlogsDbContext).Assembly.GetManifestResourceStream("Slogs.ContentTranslation.sql")!);
+    await translationDb.Database.ExecuteSqlRawAsync(await translationSql.ReadToEndAsync());
 }
 
 if (hasBibleCorpusImport)

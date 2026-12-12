@@ -1,4 +1,7 @@
 tests/Fixtures/slogs-summary-recall-quality.v1.json -text
+tests/Fixtures/slogs-progress-report-policy.v1.json -text whitespace=cr-at-eol
+tests/Fixtures/slogs-progress-report-policy.v2.json -text whitespace=cr-at-eol
+tests/Fixtures/slogs-recall-application.v1.json -text whitespace=cr-at-eol
 /.agents/plugins/marketplace.json text eol=lf
 /.claude-plugin/marketplace.json text eol=lf
 /plugins/slogs-llm-wiki/** text eol=lf

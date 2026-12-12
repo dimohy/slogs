@@ -1,0 +1,23 @@
+@page "/llm-wiki/plugins"
+
+<PageTitle>@Ui["Slogs LLM Wiki 플러그인 설치"]</PageTitle>
+<SeoHead Title="@Ui["Slogs LLM Wiki 플러그인 설치"]"
+         Description="@Ui["Codex, GitHub Copilot CLI, Claude Code에 Slogs LLM Wiki를 연결하고 다음 대화에서 저장한 기준이 적용되는지 확인하세요."]"
+         NoIndex="false" />
+
+<article class="slogs-plugin-guide markdown-body min-w-0 rounded-2xl border border-slate-200 bg-white p-5 leading-7" data-enhance-nav="false">
+    @Guides[Ui.Language].Value
+</article>
+
+@code {
+    private static readonly IReadOnlyDictionary<string, Lazy<MarkupString>> Guides =
+        PostLanguages.Supported.ToDictionary(language => language, language => new Lazy<MarkupString>(() => RenderGuide(language)));
+
+    private static MarkupString RenderGuide(string language)
+    {
+        using var stream = typeof(LlmWikiPluginInstall).Assembly.GetManifestResourceStream($"Slogs.llm-wiki-plugins.{language}.md")
+            ?? throw new InvalidOperationException($"LLM Wiki plugin installation guide is missing for {language}.");
+        using var reader = new StreamReader(stream);
+        return new MarkupString(MarkdownRenderer.Render(reader.ReadToEnd()));
+    }
+}

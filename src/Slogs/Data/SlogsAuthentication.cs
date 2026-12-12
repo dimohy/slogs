@@ -78,12 +78,6 @@ public static class SlogsAuthentication
         var isAdminMode = bool.TryParse(principal.FindFirstValue(AdminModeClaim), out var parsedAdminMode)
             && parsedAdminMode;
         var adminModeSourceUserName = principal.FindFirstValue(AdminModeSourceUserNameClaim) ?? string.Empty;
-        if (userName.Equals(AuthUser.AdminUserName, StringComparison.OrdinalIgnoreCase)
-            && (!isAdminMode || !adminModeSourceUserName.Equals(AuthUser.AdminAuthorityUserName, StringComparison.OrdinalIgnoreCase)))
-        {
-            return null;
-        }
-
         var registeredAt = DateTime.UtcNow;
         var registeredAtValue = principal.FindFirstValue(RegisteredAtClaim);
         if (!string.IsNullOrWhiteSpace(registeredAtValue)
@@ -96,7 +90,7 @@ public static class SlogsAuthentication
             registeredAt = parsedRegisteredAt;
         }
 
-        return new AuthUser
+        var user = new AuthUser
         {
             UserName = userName,
             DisplayName = principal.FindFirstValue(ClaimTypes.Name) ?? userName,
@@ -107,5 +101,9 @@ public static class SlogsAuthentication
             IsAdminMode = isAdminMode,
             AdminModeSourceUserName = isAdminMode ? adminModeSourceUserName : string.Empty
         };
+
+        return (isAdminMode || userName.Equals(AuthUser.AdminUserName, StringComparison.OrdinalIgnoreCase)) && !user.IsAdmin
+            ? null
+            : user;
     }
 }

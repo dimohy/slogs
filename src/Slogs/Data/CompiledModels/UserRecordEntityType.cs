@@ -19,7 +19,7 @@ namespace Slogs.Data.CompiledModels
                 "Slogs.Data.UserRecord",
                 typeof(UserRecord),
                 baseEntityType,
-                propertyCount: 8,
+                propertyCount: 9,
                 keyCount: 1);
 
             var userName = runtimeEntityType.AddProperty(
@@ -46,6 +46,14 @@ namespace Slogs.Data.CompiledModels
                 fieldInfo: typeof(UserRecord).GetField("<DisplayName>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
                 maxLength: 80);
             displayName.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+            var editionsJson = runtimeEntityType.AddProperty(
+                "EditionsJson",
+                typeof(string),
+                propertyInfo: typeof(UserRecord).GetProperty("EditionsJson", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(UserRecord).GetField("<EditionsJson>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                nullable: true);
+            editionsJson.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
 
             var email = runtimeEntityType.AddProperty(
                 "Email",

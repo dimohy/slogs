@@ -16,7 +16,11 @@ public sealed record SlogsProgressReportInput(
     string[]? FailureClassifications, string CurrentStage, string NextVerification,
     bool ClaimsGoalComplete, string RequestedScope, string ActualPolicyAuthority,
     bool ClaimsPolicyChangeComplete, string? PolicyEvidenceReference, string? RenderedReportText = null,
-    SlogsProgressOverall? Overall = null, SlogsProgressPresentationGroup[]? PresentationGroups = null);
+    SlogsProgressOverall? Overall = null, SlogsProgressPresentationGroup[]? PresentationGroups = null)
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public SlogsProgressReportDetails? Details { get; init; }
+}
 
 public sealed record SlogsProgressPresentationGroup(
     string Id, string Label, string[] AxisIds, string Status,
@@ -115,26 +119,40 @@ public static class SlogsProgressReportContract
         static string Cell(string? value) => (value ?? "").Replace("&", "&amp;", StringComparison.Ordinal)
             .Replace("|", "&#124;", StringComparison.Ordinal).Replace("<", "&lt;", StringComparison.Ordinal)
             .Replace(">", "&gt;", StringComparison.Ordinal).Replace("\r", " ", StringComparison.Ordinal).Replace("\n", " ", StringComparison.Ordinal);
-        static string Count(long? value) => value?.ToString(CultureInfo.InvariantCulture) ?? "미확인";
-        var result = new StringBuilder("<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n| 작업 | 진행 상태 | 남은 일 |\n| --- | ---: | --- |\n");
+        var details = report.Details;
+        var result = new StringBuilder("<!-- SLOGS_PROGRESS_REPORT:BEGIN -->\n\n");
+        result.Append(details is null ? "| 작업 | 진행 상태 | 남은 일 |\n| --- | ---: | --- |\n"
+            : "| 작업 | " + Cell(details.OverallUnit) + " | 현재 상태·확인 범위 | 남은 일 |\n| --- | ---: | --- | --- |\n");
         foreach (var group in report.PresentationGroups ?? [])
         {
             if (group is null) continue;
-            var percentage = group.Percentage is { } value ? value.ToString("F2", CultureInfo.InvariantCulture) + "%" : "미확인";
-            result.Append("| ").Append(Cell(group.Label)).Append(" | ").Append(Count(group.Completed)).Append('/').Append(Count(group.Total))
-                .Append(" · ").Append(percentage);
-            if (!string.IsNullOrWhiteSpace(group.UnknownReason)) result.Append(" — ").Append(Cell(group.UnknownReason));
+            result.Append("| ").Append(Cell(group.Label)).Append(" | ");
+            if (group.Completed is { } completed && group.Total is { } total)
+            {
+                result.Append(completed.ToString(CultureInfo.InvariantCulture)).Append('/').Append(total.ToString(CultureInfo.InvariantCulture));
+                if (group.Percentage is { } value) result.Append(" (").Append(value.ToString("F2", CultureInfo.InvariantCulture)).Append("%)");
+            }
+            else result.Append("아직 계산할 수 없습니다: ").Append(Cell(group.UnknownReason));
+            if (details is not null)
+            {
+                var scope = (details.Groups ?? []).FirstOrDefault(item => item?.GroupId == group.Id);
+                result.Append(" | ").Append(Cell(scope is null ? "확인 범위 누락" :
+                    SlogsProgressReportDetailsContract.StatusLabel(scope.Status) + " · " + scope.Scope + " · " + SlogsProgressReportDetailsContract.KoreanDisplayTime(scope.ObservedAtUtc)));
+            }
             result.Append(" | ").Append(Cell(group.RemainingWork)).Append(" |\n");
         }
         var classifications = report.FailureClassifications is { Length: > 0 } values ? string.Join(", ", values) : "없음";
         var overall = report.Overall;
-        result.Append("\n총 진행률: ").Append(overall?.Completed?.ToString(CultureInfo.InvariantCulture) ?? "미확인")
-            .Append('/').Append(overall?.Total?.ToString(CultureInfo.InvariantCulture) ?? "미확인")
-            .Append(" (").Append(overall?.Percentage is { } overallPercent ? overallPercent.ToString("F2", CultureInfo.InvariantCulture) + "%" : "미확인")
-            .Append(')');
-        if (!string.IsNullOrWhiteSpace(overall?.UnknownReason)) result.Append(" — ").Append(Cell(overall.UnknownReason));
+        result.Append(details is null ? "\n총 진행률: " : "\n" + Cell(details.OverallUnit) + ": ");
+        if (overall?.Completed is { } overallCompleted && overall.Total is { } overallTotal)
+        {
+            result.Append(overallCompleted.ToString(CultureInfo.InvariantCulture)).Append('/').Append(overallTotal.ToString(CultureInfo.InvariantCulture));
+            if (overall.Percentage is { } overallPercent) result.Append(" (").Append(overallPercent.ToString("F2", CultureInfo.InvariantCulture)).Append("%)");
+        }
+        else result.Append("아직 계산할 수 없습니다. ").Append(Cell(overall?.UnknownReason));
         result.Append('\n');
-        result.Append("\n실패 분류: ").Append(Cell(classifications)).Append("\n\n현재 단계: ").Append(Cell(report.CurrentStage))
+        if (details is not null) SlogsProgressReportDetailsContract.AppendDetails(result, details, Cell);
+        result.Append("\n실패 및 중단: ").Append(Cell(classifications)).Append("\n\n현재 단계: ").Append(Cell(report.CurrentStage))
             .Append("\n\n다음 검증: ").Append(Cell(report.NextVerification)).Append("\n\n<!-- SLOGS_PROGRESS_REPORT:END -->");
         return result.ToString();
     }
@@ -153,6 +171,7 @@ public static class SlogsProgressReportContract
         if (declared.Any(id => !axes.Any(axis => axis?.Id == id))) Fail("progress.axis.missing");
         if (axes.Any(axis => axis is not null && !declared.Contains(axis.Id, StringComparer.Ordinal))) Fail("progress.axis.undeclared");
         ValidateGroups(report, Fail);
+        SlogsProgressReportDetailsContract.Validate(report, Fail);
         foreach (var axis in axes.Where(axis => axis is not null))
         {
             if (axis.Completed < 0 || axis.Total < 0 || axis.Total is { } total && axis.Completed > total

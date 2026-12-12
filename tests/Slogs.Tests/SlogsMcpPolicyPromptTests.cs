@@ -11,25 +11,25 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void VersionTextMatchesPromptVersion()
     {
-        Assert.Equal("2026.09.09.9\n", SlogsMcpPolicyPrompt.BuildVersionText());
-        Assert.Contains("Prompt Version: 2026.09.09.9", SlogsMcpPolicyPrompt.BuildKoreanMarkdown());
-        Assert.Contains("Prompt Version: 2026.09.09.9", SlogsMcpPolicyPrompt.BuildEnglishMarkdown());
+        Assert.Equal("2026.11.25.2\n", SlogsMcpPolicyPrompt.BuildVersionText());
+        Assert.Contains("Prompt Version: 2026.11.25.2", SlogsMcpPolicyPrompt.BuildKoreanMarkdown());
+        Assert.Contains("Prompt Version: 2026.11.25.2", SlogsMcpPolicyPrompt.BuildEnglishMarkdown());
     }
 
     [Fact]
-    public void SourceSeedExactlyMatchesAuthoritativeLivePromptSnapshots()
+    public void SourceSeedMatchesFrozenTemplatePolicyRevision()
     {
-        Assert.Equal(SlogsMcpPolicyPrompt.LiveKoreanPromptSha256,
+        Assert.Equal(SlogsMcpPolicyPrompt.SeedKoreanPromptSha256,
             ComputeCanonicalContentSha256(SlogsMcpPolicyPrompt.BuildKoreanMarkdown()));
-        Assert.Equal(SlogsMcpPolicyPrompt.LiveEnglishPromptSha256,
+        Assert.Equal(SlogsMcpPolicyPrompt.SeedEnglishPromptSha256,
             ComputeCanonicalContentSha256(SlogsMcpPolicyPrompt.BuildEnglishMarkdown()));
     }
 
     [Fact]
     public void AgentPromptsDefineValidatedCandidateDiscoveryAndFirstUseChoice()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("`cross-project` 또는 `general-method`", koreanPrompt);
         Assert.Contains("`validated-candidate`로 자동 등록", koreanPrompt);
@@ -46,8 +46,8 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsRequireMultiAxisProgressWithoutInventedDenominators()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("모든 목표축", koreanPrompt);
         Assert.Contains("완료/총건수", koreanPrompt);
@@ -59,8 +59,8 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsSeparateRealCompanionEvidenceFromStatusAndMemory()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("모든 wait/poll 전에", koreanPrompt);
         Assert.Contains("첫 poll을 포함한", koreanPrompt);
@@ -75,8 +75,8 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsDoNotOverclaimCodexPollHookCoverage()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("`write_stdin` poll을 다시 가로채지 않는", koreanPrompt);
         Assert.Contains("poll 강제 적용의 증거로 주장하지 말고", koreanPrompt);
@@ -124,8 +124,8 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsSeparateInProgressAndFinalSystemEvolution()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("진행 중 단계", koreanPrompt);
         Assert.Contains("최종 단계에서만", koreanPrompt);
@@ -136,8 +136,8 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsDefineEvidenceBackedIncrementalGrowingGraphBehavior()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("성장형 그래프", koreanPrompt);
         Assert.Contains("`relationsJson`", koreanPrompt);
@@ -176,8 +176,8 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsDefineGenericKnowledgeCorpusEvidenceAndAuthorityBoundaries()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("범용 Knowledge Corpus", koreanPrompt);
         Assert.Contains("후보·비승인 관계를 정답으로 승격하지 않는다", koreanPrompt);
@@ -217,16 +217,16 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsRequireExplicitDimohyPolicyPromptUpdate()
     {
-        Assert.Contains("`dimohy`", SlogsMcpPolicyPrompt.BuildKoreanMarkdown());
-        Assert.Contains("정책 자산을 포함한 시스템 진화를 명시적으로 요청한 경우에만 `llm_wiki_update_policy_prompt`", SlogsMcpPolicyPrompt.BuildKoreanMarkdown());
-        Assert.Contains("system evolution that includes those policy assets", SlogsMcpPolicyPrompt.BuildEnglishMarkdown());
+        Assert.Contains("`dimohy`", PolicyWithProcedures("ko"));
+        Assert.Contains("정책 자산을 포함한 시스템 진화를 명시적으로 요청한 경우에만 `llm_wiki_update_policy_prompt`", PolicyWithProcedures("ko"));
+        Assert.Contains("system evolution that includes those policy assets", PolicyWithProcedures("en"));
     }
 
     [Fact]
     public void AgentPromptsScopeStandingSystemEvolutionAuthorizationToTheActiveGoal()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("같은 목표 안에서 새로 확인된 durable 신호에만 유지", koreanPrompt);
         Assert.Contains("같은 권한을 반복해서 묻지 않는다", koreanPrompt);
@@ -243,8 +243,8 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsPromoteLateExpensiveFailuresBeforeFullRerun()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("늦게 발견된 실패는 다음 전체 재실행 전에 더 이른 좁은 재현 probe로 승격", koreanPrompt);
         Assert.Contains("그 probe가 먼저 통과하지 않으면 같은 고비용 게이트를 다시 시작하지 않는다", koreanPrompt);
@@ -255,8 +255,8 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsRequireDurableExecutionResultRecordsWithoutReceiptTerminology()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("서로 다른 영속 로그와 구조화된 실행 결과 기록 경로", koreanPrompt);
         Assert.Contains("실제 exit code와 정확한 실패 ID", koreanPrompt);
@@ -279,8 +279,8 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsRequireDownstreamCompatibilityBeforeTightenedPolicyPublication()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("등록된 기존·이력 소비 자료의 범위를 먼저 고정", koreanPrompt);
         Assert.Contains("권위 있는 원본 식별자를 근거로 마이그레이션", koreanPrompt);
@@ -311,8 +311,8 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsRequireSupportedCancellationAndTerminalResult()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("원시 프로세스 kill을 완료 경로로 사용하지 않는다", koreanPrompt);
         Assert.Contains("명시적 취소 marker 또는 API", koreanPrompt);
@@ -348,8 +348,8 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsTriangulateGoldenDriftBeforeAuthoritativeUpdate()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("실제 산출물의 assemble·link·execute 통과", koreanPrompt);
         Assert.Contains("독립 참조 구현과의 관찰 가능한 동작 일치", koreanPrompt);
@@ -360,29 +360,29 @@ public sealed class SlogsMcpPolicyPromptTests
     }
 
     [Fact]
-    public void AgentPromptsIncludeCorrectionPromptPolicy()
+    public void AgentPromptsRequireScopedCorrectionIntakeAndCommit()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
-        Assert.Contains("의도 보정 신호", koreanPrompt);
-        Assert.Contains("원치 않았던 전개", koreanPrompt);
-        Assert.Contains("intent-correction signal", englishPrompt);
-        Assert.Contains("unwanted path and cause", englishPrompt);
+        Assert.Contains("이번 결과에만 적용할 변경에는 새 기억 접수를 만들지 않는다", koreanPrompt);
+        Assert.Contains("`llm_wiki_commit_correction`에 원래 접수 번호와 후보 번호를 사용한다", koreanPrompt);
+        Assert.Contains("one-off edits do not open a memory intake", englishPrompt);
+        Assert.Contains("`llm_wiki_commit_correction` with the original turn and candidate IDs", englishPrompt);
     }
 
     [Fact]
     public void AgentPromptsRequireDirectSessionStartManagedBlockUpdate()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("같은 지침 위치의 기존 `SLOGS_MCP_PROMPT` 지침 블록을 즉시 교체", koreanPrompt);
         Assert.Contains("보고만 하고 멈추지 않는다", koreanPrompt);
         Assert.Contains("별도 동기화 스크립트", koreanPrompt);
-        Assert.Contains("immediately replace the existing block while preserving scope", englishPrompt);
-        Assert.Contains("Do not implement background or scheduled synchronization", englishPrompt);
-        Assert.Contains("do not accumulate duplicate blocks", englishPrompt);
+        Assert.Contains("Preserve configured scope", englishPrompt);
+        Assert.Contains("immediately replace the existing block", englishPrompt);
+        Assert.Contains("No background/scheduled sync or duplicate blocks", englishPrompt);
         Assert.DoesNotContain("관리 블록", koreanPrompt);
         Assert.DoesNotContain("managed block", englishPrompt);
     }
@@ -390,8 +390,8 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsUseKnowledgeLogWordingForSlogsPostTools()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("공개 지식 로그", koreanPrompt);
         Assert.Contains("공개 공유", koreanPrompt);
@@ -404,8 +404,8 @@ public sealed class SlogsMcpPolicyPromptTests
     [Fact]
     public void AgentPromptsFramePublicLlmWikiVisibilityAsPublicMemory()
     {
-        var koreanPrompt = SlogsMcpPolicyPrompt.BuildKoreanMarkdown();
-        var englishPrompt = SlogsMcpPolicyPrompt.BuildEnglishMarkdown();
+        var koreanPrompt = PolicyWithProcedures("ko");
+        var englishPrompt = PolicyWithProcedures("en");
 
         Assert.Contains("공개 기억", koreanPrompt);
         Assert.Contains("공개 기억 회상", koreanPrompt);
@@ -421,6 +421,10 @@ public sealed class SlogsMcpPolicyPromptTests
         Assert.DoesNotContain("their own wiki", englishPrompt);
         Assert.DoesNotContain("private lookup results", englishPrompt);
     }
+
+    private static string PolicyWithProcedures(string language)
+        => (language == "ko" ? SlogsMcpPolicyPrompt.BuildKoreanMarkdown() : SlogsMcpPolicyPrompt.BuildEnglishMarkdown())
+            + "\n" + string.Join("\n", SlogsPolicyDocuments.DocumentIds.Select(id => SlogsPolicyDocuments.Read(id, language)));
 
     private static string ComputeCanonicalTextSha256(string path)
     {

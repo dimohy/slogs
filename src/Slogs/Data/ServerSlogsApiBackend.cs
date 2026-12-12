@@ -27,11 +27,11 @@ public sealed class ServerSlogsApiBackend(
     public Task<IReadOnlyList<BlogPost>> SearchPostsAsync(string? query)
         => blogService.SearchPostsAsync(query);
 
-    public Task<BlogPost?> GetBySlugAsync(string slug)
-        => blogService.GetBySlugAsync(slug, GetCurrentUser()?.UserName);
+    public Task<BlogPost?> GetBySlugAsync(string slug, bool localize = false, string? language = null)
+        => blogService.GetBySlugAsync(slug, GetCurrentUser()?.UserName, localize, language);
 
-    public Task<BlogPost?> GetBySlugForReadAsync(string slug)
-        => blogService.GetBySlugForReadAsync(slug, GetCurrentUser()?.UserName);
+    public Task<BlogPost?> GetBySlugForReadAsync(string slug, string? language = null)
+        => blogService.GetBySlugForReadAsync(slug, GetCurrentUser()?.UserName, language);
 
     public Task<BlogPost?> UpdatePostAsync(string slug, string userName, string title, string summary, string body, string tags, string? series, string? thumbnailUrl = null, bool? isDraft = null, string? newSlug = null)
         => blogService.UpdatePostAsync(slug, ResolveUserName(userName), title, summary, body, tags, series, thumbnailUrl, isDraft, newSlug);
@@ -83,9 +83,6 @@ public sealed class ServerSlogsApiBackend(
 
     public Task<IReadOnlyList<string>> GetSeriesAsync(int topCount)
         => blogService.GetSeriesAsync(topCount);
-
-    public Task<IReadOnlyList<PublicSkillSummary>> GetPublicSkillsAsync(string? query, int limit)
-        => skillRegistryService.ListValidatedAsync(query, limit);
 
     public Task<IReadOnlyList<BlogPost>> GetBySeriesAsync(string series)
         => blogService.GetBySeriesAsync(series);
@@ -182,37 +179,28 @@ public sealed class ServerSlogsApiBackend(
         => llmWikiService.GetEntryAsync(ResolveUserName(userName), idOrSlug);
 
     public Task<LlmWikiEntryResponse> RememberLlmWikiAsync(string userName, LlmWikiRememberRequest request)
-    {
-        var owner = ResolveUserName(userName);
-        var actor = request.Relations?.Any(relation => string.Equals(
-                relation.TargetKind,
-                LlmWikiRelationTargetKinds.KnowledgeChunk,
-                StringComparison.OrdinalIgnoreCase)) == true
-            ? KnowledgeCorpusActor.User(owner)
-            : null;
-        return llmWikiService.RememberAsync(owner, request, corpusActor: actor);
-    }
+        => llmWikiService.RememberAsync(ResolveUserName(userName), request);
 
     public Task<LlmWikiEntryResponse?> UpdateLlmWikiAsync(string userName, string idOrSlug, LlmWikiUpdateRequest request)
-    {
-        var owner = ResolveUserName(userName);
-        var actor = request.Relations?.Any(relation => string.Equals(
-                relation.TargetKind,
-                LlmWikiRelationTargetKinds.KnowledgeChunk,
-                StringComparison.OrdinalIgnoreCase)) == true
-            ? KnowledgeCorpusActor.User(owner)
-            : null;
-        return llmWikiService.UpdateAsync(owner, idOrSlug, request, corpusActor: actor);
-    }
+        => llmWikiService.UpdateAsync(ResolveUserName(userName), idOrSlug, request);
 
-    public Task<string> GetLlmWikiLlmsTextAsync(string userName, int limit)
-        => llmWikiService.BuildLlmsTextAsync(ResolveUserName(userName), limit);
+    public Task<LlmWikiAttachmentResponse?> AddLlmWikiAttachmentAsync(string userName, Guid entryId, LlmWikiAttachmentUploadRequest request)
+        => llmWikiService.AddAttachmentAsync(RequireTemplateOwner(userName), entryId, request);
+
+    public Task<bool> DeleteLlmWikiAttachmentAsync(string userName, Guid entryId, Guid attachmentId)
+        => llmWikiService.DeleteAttachmentAsync(RequireTemplateOwner(userName), entryId, attachmentId);
 
     public async Task<SlogsMcpPolicyPromptResponse> GetMcpPolicyPromptAsync()
     {
         var snapshot = await mcpPolicyPromptService.GetAsync();
         return new(snapshot.Version, snapshot.KoreanMarkdown, snapshot.EnglishMarkdown);
     }
+
+    public Task<IReadOnlyList<PublicSkillSummary>> GetPublicSkillsAsync(string? query, int limit)
+        => skillRegistryService.ListValidatedAsync(query, limit);
+
+    public Task<string> GetLlmWikiLlmsTextAsync(string userName, int limit)
+        => llmWikiService.BuildLlmsTextAsync(ResolveUserName(userName), limit);
 
     public Task<IReadOnlyList<LlmWikiTokenResponse>> GetLlmWikiTokensAsync(string userName)
         => llmWikiService.GetTokensAsync(ResolveUserName(userName));
@@ -237,6 +225,14 @@ public sealed class ServerSlogsApiBackend(
 
     public async Task<IReadOnlyList<ObsidianVaultClientResponse>> GetObsidianVaultClientsAsync(string userName, Guid vaultId)
         => await obsidianVaultService.GetClientsAsync(ResolveUserName(userName), vaultId) ?? [];
+
+    private string RequireTemplateOwner(string requestedUser)
+    {
+        var user = GetCurrentUser() ?? throw new InvalidOperationException("로그인이 필요합니다.");
+        if (!string.Equals(user.UserName, requestedUser, StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("다른 소유자의 템플릿에 접근할 수 없습니다.");
+        return user.UserName;
+    }
 
     private string ResolveUserName(string fallback)
         => GetCurrentUser()?.UserName ?? fallback;

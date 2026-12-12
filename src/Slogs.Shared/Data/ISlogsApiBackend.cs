@@ -6,8 +6,8 @@ public interface ISlogsApiBackend
     Task<AuthUser> UpdateProfileAsync(string userName, ProfileUpdateRequest request);
     Task<IReadOnlyList<BlogPost>> GetLatestAsync(int count);
     Task<IReadOnlyList<BlogPost>> SearchPostsAsync(string? query);
-    Task<BlogPost?> GetBySlugAsync(string slug);
-    Task<BlogPost?> GetBySlugForReadAsync(string slug);
+    Task<BlogPost?> GetBySlugAsync(string slug, bool localize = false, string? language = null);
+    Task<BlogPost?> GetBySlugForReadAsync(string slug, string? language = null);
     Task<BlogPost?> UpdatePostAsync(string slug, string userName, string title, string summary, string body, string tags, string? series, string? thumbnailUrl = null, bool? isDraft = null, string? newSlug = null);
     Task<bool> DeletePostAsync(string slug, string userName);
     Task<IReadOnlyList<BlogPost>> GetRelatedPostsAsync(string slug, int maxCount);
@@ -25,7 +25,6 @@ public interface ISlogsApiBackend
     Task<IReadOnlyList<(string Series, int Count, int LikeCount)>> GetPopularSeriesAsync(int topCount);
     Task<IReadOnlyList<(string Series, int Count, int LikeCount)>> GetSeriesByAuthorAsync(string author, int topCount);
     Task<IReadOnlyList<string>> GetSeriesAsync(int topCount);
-    Task<IReadOnlyList<PublicSkillSummary>> GetPublicSkillsAsync(string? query, int limit);
     Task<IReadOnlyList<BlogPost>> GetBySeriesAsync(string series);
     Task<BlogPost> CreatePostAsync(string title, string author, string summary, string body, string tags, string? series, string? thumbnailUrl = null, bool isDraft = false, string? slug = null);
     Task<bool> ToggleLikeAsync(string slug, string userName);
@@ -52,8 +51,11 @@ public interface ISlogsApiBackend
     Task<LlmWikiEntryResponse?> GetLlmWikiEntryAsync(string userName, string idOrSlug);
     Task<LlmWikiEntryResponse> RememberLlmWikiAsync(string userName, LlmWikiRememberRequest request);
     Task<LlmWikiEntryResponse?> UpdateLlmWikiAsync(string userName, string idOrSlug, LlmWikiUpdateRequest request);
-    Task<string> GetLlmWikiLlmsTextAsync(string userName, int limit);
+    Task<LlmWikiAttachmentResponse?> AddLlmWikiAttachmentAsync(string userName, Guid entryId, LlmWikiAttachmentUploadRequest request);
+    Task<bool> DeleteLlmWikiAttachmentAsync(string userName, Guid entryId, Guid attachmentId);
     Task<SlogsMcpPolicyPromptResponse> GetMcpPolicyPromptAsync();
+    Task<IReadOnlyList<PublicSkillSummary>> GetPublicSkillsAsync(string? query, int limit);
+    Task<string> GetLlmWikiLlmsTextAsync(string userName, int limit);
     Task<IReadOnlyList<LlmWikiTokenResponse>> GetLlmWikiTokensAsync(string userName);
     Task<LlmWikiTokenCreatedResponse> CreateLlmWikiTokenAsync(string userName, string? name, IReadOnlyList<string>? scopes = null);
     Task<bool> RevokeLlmWikiTokenAsync(string userName, Guid tokenId);

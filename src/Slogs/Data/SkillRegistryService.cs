@@ -260,8 +260,9 @@ public sealed class SkillRegistryService(IDbContextFactory<SlogsDbContext> dbFac
             WITH latest AS (
                 SELECT DISTINCT ON ("Slug")
                     "Slug", "Version", "Description", "ContentHash"
-                FROM "SkillRegistryVersions"
+                FROM "SkillRegistryVersions" AS v
                 WHERE "Status" = 'validated'
+                  AND NOT EXISTS (SELECT 1 FROM "SkillCatalogExclusions" AS e WHERE e."Slug" = v."Slug")
                 ORDER BY "Slug", "VersionMajor" DESC, "VersionMinor" DESC, "VersionPatch" DESC
             )
             SELECT "Slug", "Version", "Description", "ContentHash"

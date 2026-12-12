@@ -1,4 +1,5 @@
 @page "/"
+@page "/space"
 @page "/recent"
 @page "/trending"
 @page "/recommended"
@@ -6,57 +7,71 @@
 @inject SlogsApiClient ApiClient
 @inject SlogsAuthState AuthState
 @inject NavigationManager Navigation
+@if (IsForumHome)
+{
+    <ForumHome />
+}
+else
+{
 <PageTitle>@GetSeoTitle()</PageTitle>
 <SeoHead Title="@GetSeoTitle()"
          Description="@GetSeoDescription()"
+         ShareCard="@SpaceHomeShareCard"
          CanonicalPath="@GetSeoCanonicalPath()"
          NoIndex="@ShouldNoIndex"
          JsonLd="@(SeoMetadata.WebSiteJsonLd(Navigation.BaseUri))" />
 
+@if (!ShouldNoIndex && PageQuery is null or "1" && GetSeoCanonicalPath() is "/" or "/space")
+{
+    <QuickStartCallout />
+}
+
 <div class="slogs-home-tabs mb-4 flex flex-wrap items-center gap-2" data-enhance-nav="false">
     <div class="flex flex-wrap gap-2">
-        <a class="@GetDiscoveryTabClass("trending")" href="@TrendingHref" @onclick="() => NavigateHomeLink(TrendingHref)" @onclick:preventDefault="true">반응 로그</a>
-        <a class="@GetDiscoveryTabClass("recommended")" href="@RecommendedHref" @onclick="() => NavigateHomeLink(RecommendedHref)" @onclick:preventDefault="true">검색</a>
-        <a class="@GetDiscoveryTabClass("recent")" href="@RecentHref" @onclick="() => NavigateHomeLink(RecentHref)" @onclick:preventDefault="true">최근 로그</a>
-        <a class="@GetDiscoveryTabClass("feed")" href="@FeedHref" @onclick="() => NavigateHomeLink(FeedHref)" @onclick:preventDefault="true">팔로우</a>
+        <a class="@GetDiscoveryTabClass("trending")" aria-current="@(discoveryMode == "trending" ? "page" : null)" href="@TrendingHref" @onclick="() => NavigateHomeLink(TrendingHref)" @onclick:preventDefault="true">@(Ui["인기 글"])</a>
+        <a class="@GetDiscoveryTabClass("recommended")" aria-current="@(discoveryMode == "recommended" ? "page" : null)" href="@RecommendedHref" @onclick="() => NavigateHomeLink(RecommendedHref)" @onclick:preventDefault="true">@(Ui["추천 글"])</a>
+        <a class="@GetDiscoveryTabClass("recent")" aria-current="@(discoveryMode == "recent" ? "page" : null)" href="@RecentHref" @onclick="() => NavigateHomeLink(RecentHref)" @onclick:preventDefault="true">@(Ui["최신 글"])</a>
+        <a class="@GetDiscoveryTabClass("feed")" aria-current="@(discoveryMode == "feed" ? "page" : null)" href="@FeedHref" @onclick="() => NavigateHomeLink(FeedHref)" @onclick:preventDefault="true">@(Ui["팔로우"])</a>
     </div>
+    <nav class="space-discovery-links" aria-label="@(Ui["슬로그 탐색"])">
+        <a href="/tag">@(Ui["태그"])</a>
+        <a href="/series">@(Ui["시리즈"])</a>
+        <a href="/writer">@(Ui["슬로거"])</a>
+        <a href="@SlogsSite.ForumLink(new Uri(Navigation.BaseUri), "/start")">@(Ui["시작 안내"])</a>
+    </nav>
 
     @if (!string.IsNullOrWhiteSpace(Query))
     {
         <a class="inline-flex rounded-full border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
            href="@GetHomeQuery(sort: normalizedSort, feed: normalizedFeed, period: normalizedPeriod)">
-            검색 초기화
+            @(Ui["검색 초기화"])
         </a>
     }
 </div>
 
+<form class="forum-search space-discovery-search" role="search" method="get" action="/recent" data-enhance-nav="false">
+    <input name="q" type="search" value="@Query" aria-label="@(Ui["슬로그 글 검색"])" placeholder="@(Ui["글 검색"])" />
+    <button type="submit">@(Ui["검색"])</button>
+</form>
+
 @if (UsesPeriodRecall)
 {
-    <div class="slogs-home-period mb-4 flex flex-wrap items-center gap-2" aria-label="로그 기간">
-        <span class="text-xs font-bold text-slate-500">기간</span>
-        <a class="@GetPeriodChipClass("week")" href="@GetPeriodQuery("week")">최근 7일</a>
-        <a class="@GetPeriodChipClass("month")" href="@GetPeriodQuery("month")">최근 30일</a>
-        <a class="@GetPeriodChipClass("all")" href="@GetPeriodQuery("all")">전체</a>
+    <div class="slogs-home-period mb-4 flex flex-wrap items-center gap-2" aria-label="@(Ui["로그 기간"])">
+        <span class="text-xs font-bold text-slate-500">@(Ui["기간"])</span>
+        <a class="@GetPeriodChipClass("week")" href="@GetPeriodQuery("week")">@(Ui["최근 7일"])</a>
+        <a class="@GetPeriodChipClass("month")" href="@GetPeriodQuery("month")">@(Ui["최근 30일"])</a>
+        <a class="@GetPeriodChipClass("all")" href="@GetPeriodQuery("all")">@(Ui["전체"])</a>
     </div>
 }
 
-<section class="slogs-home-flowline mb-4" aria-label="현재 지식 로그">
+<section class="slogs-home-flowline mb-4" aria-label="@(Ui["현재 글 목록"])">
     <div class="min-w-0">
-        <p class="text-xs font-bold text-slate-500">현재 목록</p>
         <h1 class="text-lg font-bold text-slate-950">@GetVisibleFlowTitle()</h1>
     </div>
-    <div class="slogs-home-flowline__signals" aria-label="목록 정보">
+    <div class="slogs-home-flowline__signals" aria-label="@(Ui["목록 정보"])">
         <span>@FormatLogNodeCount(totalCount)</span>
-        <span>@GetFlowScopeLabel()</span>
     </div>
 </section>
-
-    @if (!string.IsNullOrWhiteSpace(displayedSearchMessage))
-    {
-        <p class="mb-4 rounded-2xl border border-slate-200 bg-white p-4 text-sm text-slate-500">
-            @displayedSearchMessage
-        </p>
-    }
 
     @if (!string.IsNullOrWhiteSpace(actionMessage))
     {
@@ -71,10 +86,10 @@
     @if (IsFollowingFeed && string.IsNullOrWhiteSpace(Query) && CurrentUser is not null)
     {
         <div class="slogs-post-list-empty rounded-2xl border border-slate-200 bg-white p-4">
-            <p class="text-slate-500">아직 팔로우한 슬로거의 공개 로그가 없습니다.</p>
+            <p class="text-slate-500">@(Ui["아직 팔로우한 슬로거의 공개 글이 없습니다."])</p>
             <a class="mt-2 inline-block rounded-full border border-slate-300 bg-slate-900 px-3 py-2 text-sm font-semibold text-white transition hover:bg-slate-800"
                href="/writer">
-                슬로거 찾기
+                @(Ui["슬로거 찾기"])
             </a>
         </div>
     }
@@ -85,7 +100,38 @@
 }
 else
 {
-    for (var index = 0; index < posts.Count; index++)
+    @if (ShowFeaturedLog)
+    {
+        var featured = posts[0];
+        <article class="space-feature">
+            <header>
+                <h2><a href="@GetPostUrl(featured)">@featured.Title</a></h2>
+                @if (!string.IsNullOrWhiteSpace(featured.Summary))
+                {
+                    <p>@featured.Summary</p>
+                }
+                <div class="space-feature-byline">
+                    <a href="@("/@" + Uri.EscapeDataString(featured.Author))">@("@" + featured.Author)</a>
+                    <time datetime="@featured.PublishedAt.ToString("O")">@ForumUi.Time(Ui, featured.PublishedAt)</time>
+                </div>
+            </header>
+            <PostCardImage @key="featured.Id" Post="featured" PostUrl="@GetPostUrl(featured)" Priority="true" />
+            <PostActionBar Post="featured"
+                           CurrentUserName="@CurrentUserName"
+                           CommentsUrl="@GetPostCommentsUrl(featured)"
+                           IsLikeBusy="@IsPostBusy(featured.Slug, pendingLikeSlugs)"
+                           IsBookmarkBusy="@IsPostBusy(featured.Slug, pendingBookmarkSlugs)"
+                           OnToggleLike="ToggleLikeAsync"
+                           OnToggleBookmark="ToggleBookmarkAsync" />
+            <RelatedForumTopics PostId="featured.Id" />
+        </article>
+        @if (posts.Count > 1)
+        {
+            <h2 class="space-results-heading">@(Ui["다른 글"])</h2>
+        }
+    }
+
+    @for (var index = ShowFeaturedLog ? 1 : 0; index < posts.Count; index++)
     {
         var post = posts[index];
         <PostLogCard @key="post.Id"
@@ -97,7 +143,8 @@ else
                      IsLikeBusy="@IsPostBusy(post.Slug, pendingLikeSlugs)"
                      IsBookmarkBusy="@IsPostBusy(post.Slug, pendingBookmarkSlugs)"
                      OnToggleLike="ToggleLikeAsync"
-                     OnToggleBookmark="ToggleBookmarkAsync" />
+                     OnToggleBookmark="ToggleBookmarkAsync"
+                     Class="space-archive-item" />
     }
 }
 </section>
@@ -107,8 +154,21 @@ else
                         IsLoading="@isLoadingMorePosts"
                         OnLoadMore="LoadMorePostsAsync"
                         ShowDoneText="@(totalCount > PageSize)"
-                        DoneText="현재 지식 로그를 모두 불러왔습니다." />
+                        DoneText="@(Ui["글을 모두 불러왔습니다."])" />
+}
 @code {
+    private bool IsForumHome
+    {
+        get
+        {
+            var uri = new Uri(Navigation.Uri);
+            return uri.AbsolutePath == "/" && !SlogsSite.IsSpaceHost(uri.Host);
+        }
+    }
+
+    private bool ShowFeaturedLog => posts.Count != 0 && string.IsNullOrWhiteSpace(Query)
+        && PageQuery is null or "1" && discoveryMode is "recent" or "recommended";
+
     private const int PageSize = 6;
     private const string TrendingHref = "/trending";
     private const string RecommendedHref = "/recommended";
@@ -133,7 +193,6 @@ else
     private int totalCount;
     private int totalPages;
     private int visiblePostCount = PageSize;
-    private string? displayedSearchMessage;
     private string actionMessage = string.Empty;
     private bool allPostsLoaded;
     private bool isLoadingMorePosts;
@@ -152,6 +211,11 @@ else
 
     protected override async Task OnParametersSetAsync()
     {
+        if (IsForumHome)
+        {
+            return;
+        }
+
         var currentPath = new Uri(Navigation.Uri).AbsolutePath.TrimEnd('/');
         currentPath = string.IsNullOrWhiteSpace(currentPath) ? "/" : currentPath;
         isFeedPageRoute = string.Equals(currentPath, "/feed", StringComparison.OrdinalIgnoreCase);
@@ -240,7 +304,6 @@ else
 
     private async Task RefreshAllPostsAsync()
     {
-        displayedSearchMessage = null;
         actionMessage = string.Empty;
 
         var normalizedQuery = Query?.Trim();
@@ -258,32 +321,6 @@ else
         }
 
         allPosts = ApplyPeriodScope(allPosts);
-
-        if (string.IsNullOrWhiteSpace(Query) && IsFollowingFeed && CurrentUser is null)
-        {
-            displayedSearchMessage = "팔로우를 보려면 지식 로그 홈으로 돌아가야 합니다.";
-        }
-        else if (string.IsNullOrWhiteSpace(Query) && IsFollowingFeed && !allPosts.Any())
-        {
-            displayedSearchMessage = "아직 팔로우한 슬로거가 없습니다. 슬로거 홈에서 팔로우해 보세요.";
-        }
-
-        if (IsSearchOnlyPrefix(Query))
-        {
-            displayedSearchMessage = $"{GetDisplayedQuery()} 뒤에 검색할 태그를 입력해 주세요.";
-        }
-        else if (!string.IsNullOrWhiteSpace(Query) && allPosts.Count == 0)
-        {
-            displayedSearchMessage = IsFollowingFeed
-                ? $"팔로우에서 \"{GetDisplayedQuery()}\"와 이어지는 검색 결과이 없습니다."
-                : UsesPeriodRecall && normalizedPeriod != "all"
-                    ? $"{GetPeriodLabel(normalizedPeriod)} \"{GetDisplayedQuery()}\"와 이어지는 검색 결과이 없습니다."
-                    : $"\"{GetDisplayedQuery()}\"와 이어지는 검색 결과이 없습니다.";
-        }
-        else if (string.IsNullOrWhiteSpace(Query) && UsesPeriodRecall && normalizedPeriod != "all" && allPosts.Count == 0)
-        {
-            displayedSearchMessage = $"{GetPeriodLabel(normalizedPeriod)} 이어진 로그가 없습니다. 전체 범위로 넓혀 볼 수 있습니다.";
-        }
 
         allPosts = SortPosts(allPosts);
         totalCount = allPosts.Count;
@@ -323,7 +360,6 @@ else
         currentPage = PrerenderedState.CurrentPage;
         totalCount = PrerenderedState.TotalCount;
         totalPages = PrerenderedState.TotalPages;
-        displayedSearchMessage = PrerenderedState.DisplayedSearchMessage;
         normalizedSort = PrerenderedState.NormalizedSort;
         normalizedFeed = PrerenderedState.NormalizedFeed;
         normalizedPeriod = string.IsNullOrWhiteSpace(PrerenderedState.NormalizedPeriod)
@@ -337,30 +373,30 @@ else
 
     private void CapturePrerenderedState(string stateKey)
     {
-        PrerenderedState = new HomePageState
+        if (RendererInfo.IsInteractive) return;
+        PrerenderedState = PageSnapshot.ForPrerender(new HomePageState
         {
             StateKey = stateKey,
-            Posts = posts.ToList(),
+            Posts = posts.Select(PostListSnapshot.Create).ToList(),
             VisiblePostCount = posts.Count,
             CurrentPage = currentPage,
             TotalCount = totalCount,
             TotalPages = totalPages,
-            DisplayedSearchMessage = displayedSearchMessage,
             NormalizedSort = normalizedSort,
             NormalizedFeed = normalizedFeed,
             NormalizedPeriod = UsesPeriodRecall ? normalizedPeriod : null,
             DiscoveryMode = discoveryMode
-        };
+        }, SlogsJsonSerializerContext.Default.HomePageState);
     }
 
     private string CurrentUserName => AuthState.CurrentUser?.UserName ?? string.Empty;
     private AuthUser? CurrentUser => AuthState.CurrentUser;
 
-    private static string GetPostUrl(BlogPost post)
-        => PostNavigationUrlBuilder.BuildPostUrl(post, PostNavigationUrlBuilder.GlobalMenuContext);
+    private string GetPostUrl(BlogPost post)
+        => PostNavigationUrlBuilder.BuildPostUrl(post, PostNavigationUrlBuilder.PublicListMenuContext(CurrentUser));
 
-    private static string GetPostCommentsUrl(BlogPost post)
-        => PostNavigationUrlBuilder.BuildCommentsUrl(post, PostNavigationUrlBuilder.GlobalMenuContext);
+    private string GetPostCommentsUrl(BlogPost post)
+        => PostNavigationUrlBuilder.BuildCommentsUrl(post, PostNavigationUrlBuilder.PublicListMenuContext(CurrentUser));
 
     private async Task ToggleLikeAsync(string slug)
     {
@@ -377,7 +413,6 @@ else
 
         pendingLikeSlugs.Add(slug);
         actionMessage = string.Empty;
-        StateHasChanged();
 
         try
         {
@@ -388,7 +423,6 @@ else
         {
             pendingLikeSlugs.Remove(slug);
             actionMessage = string.Empty;
-            StateHasChanged();
         }
     }
 
@@ -407,7 +441,6 @@ else
 
         pendingBookmarkSlugs.Add(slug);
         actionMessage = string.Empty;
-        StateHasChanged();
 
         try
         {
@@ -418,7 +451,6 @@ else
         {
             pendingBookmarkSlugs.Remove(slug);
             actionMessage = string.Empty;
-            StateHasChanged();
         }
     }
 
@@ -487,10 +519,10 @@ else
     {
         return discoveryMode switch
         {
-            "trending" => $"{GetPeriodTitlePrefix()} 반응으로 이어진 로그",
-            "recommended" => $"{GetPeriodTitlePrefix()} 의미가 이어진 로그",
-            "feed" => "관계로 이어진 로그",
-            _ => "최근 공개 로그"
+            "trending" => Ui.Format("{0} 인기 글", GetPeriodTitlePrefix()),
+            "recommended" => Ui.Format("{0} 추천 글", GetPeriodTitlePrefix()),
+            "feed" => Ui["팔로우한 작성자의 글"],
+            _ => Ui["최근 공개 글"]
         };
     }
 
@@ -498,46 +530,38 @@ else
     {
         return string.IsNullOrWhiteSpace(Query)
             ? GetDiscoveryTitle()
-            : $"{GetDisplayedQuery()} 검색";
+            : Ui.Format("{0} 검색", GetDisplayedQuery());
     }
 
-    private string GetFlowScopeLabel()
-    {
-        if (IsFollowingFeed)
-        {
-            return "팔로우";
-        }
-
-        return UsesPeriodRecall
-            ? GetPeriodLabel(normalizedPeriod)
-            : "공개 로그";
-    }
-
-    private static string FormatLogNodeCount(int count)
-        => $"{count:N0}개 로그";
+    private string FormatLogNodeCount(int count)
+        => Ui.Format("글 {0:N0}개", count);
 
     private string GetSeoTitle()
     {
         return string.IsNullOrWhiteSpace(Query)
             ? $"{GetDiscoveryTitle()} | slogs"
-            : $"{GetDisplayedQuery()} 검색 결과 | slogs";
+            : Ui.Format("{0} 검색 결과", GetDisplayedQuery()) + " | slogs";
     }
+
+    private HomeShareCard? SpaceHomeShareCard => !ShouldNoIndex && GetSeoCanonicalPath() == "/"
+        ? HomeShareCard.ForSpace(Ui.Language)
+        : null;
 
     private string GetSeoDescription()
     {
         return string.IsNullOrWhiteSpace(Query)
             ? GetSeoDiscoveryDescription()
-            : $"slogs에서 {GetDisplayedQuery()}와 이어지는 검색 결과을 다시 따라갑니다.";
+            : Ui.Format("{0} 검색 결과", GetDisplayedQuery());
     }
 
     private string GetSeoDiscoveryDescription()
     {
         return discoveryMode switch
         {
-            "trending" => $"{GetPeriodLabel(normalizedPeriod)} 조회, 댓글, 공감으로 다시 이어진 공개 로그를 따라갑니다.",
-            "recommended" => $"{GetPeriodLabel(normalizedPeriod)} 조회, 댓글, 공감, 태그, 시리즈가 겹치는 다음 의미 경로를 따라갑니다.",
-            "feed" => "관계로 이어진 슬로거 홈의 공개 로그만 따라갑니다.",
-            _ => "최근 공개 로그와 이어지는 지식 로그를 다시 따라갑니다."
+            "trending" => Ui["조회수, 댓글, 좋아요를 기준으로 인기 글을 확인합니다."],
+            "recommended" => Ui["조회수, 댓글, 좋아요, 태그와 시리즈를 바탕으로 추천 글을 확인합니다."],
+            "feed" => Ui["팔로우하는 사람이 공개한 글을 볼 수 있습니다."],
+            _ => Ui["새로 게시된 글을 최신순으로 살펴봅니다."]
         };
     }
 
@@ -549,17 +573,22 @@ else
 
     private string GetHomeEmptyStateText()
     {
+        if (IsSearchOnlyPrefix(Query))
+        {
+            return Ui["검색어를 더 입력해 주세요."];
+        }
+
         if (!string.IsNullOrWhiteSpace(Query))
         {
-            return $"\"{GetDisplayedQuery()}\"에 이어지는 검색 로그가 없습니다.";
+            return Ui.Format("\"{0}\"에 해당하는 글이 없습니다.", GetDisplayedQuery());
         }
 
         if (UsesPeriodRecall && normalizedPeriod != "all")
         {
-            return $"{GetPeriodLabel(normalizedPeriod)} 이어진 로그가 없습니다.";
+            return Ui.Format("{0} 게시된 글이 없습니다.", GetPeriodLabel(normalizedPeriod));
         }
 
-        return "아직 이어진 공개 로그가 없습니다.";
+        return Ui["아직 게시된 글이 없습니다."];
     }
 
     private bool ShouldNoIndex => IsFollowingFeed || !string.IsNullOrWhiteSpace(Query);
@@ -567,8 +596,7 @@ else
     private string GetDiscoveryTabClass(string mode)
     {
         return string.Equals(discoveryMode, mode, StringComparison.OrdinalIgnoreCase)
-            ? "rounded-full bg-slate-900 px-3 py-1.5 text-sm font-semibold text-white"
-            : "rounded-full border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100";
+            ? "space-tab is-active" : "space-tab";
     }
 
     private string GetLoginReturnUrl()
@@ -613,7 +641,7 @@ else
         {
             var tag = query[1..].Trim();
             return string.IsNullOrWhiteSpace(tag)
-                ? ("태그", () => GetFallbackQueryPostsAsync())
+                ? (Ui["태그"], () => GetFallbackQueryPostsAsync())
                 : ($"# {tag}", () => ApiClient.GetByTagAsync(tag));
         }
 
@@ -621,7 +649,7 @@ else
         {
             var writer = query[2..].Trim();
             return string.IsNullOrWhiteSpace(writer)
-                ? ("슬로거", () => GetFallbackQueryPostsAsync())
+                ? (Ui["슬로거"], () => GetFallbackQueryPostsAsync())
                 : ($"슬로거: {writer}", () => ApiClient.GetByAuthorAsync(writer));
         }
 
@@ -629,29 +657,29 @@ else
         {
             var writer = query[1..].Trim();
             return string.IsNullOrWhiteSpace(writer)
-                ? ("슬로거", () => GetFallbackQueryPostsAsync())
+                ? (Ui["슬로거"], () => GetFallbackQueryPostsAsync())
                 : ($"슬로거: {writer}", () => ApiClient.GetByAuthorAsync(writer));
         }
 
         if (TryReadRecallPrefix(query, ["tag:", "태그:"], out var tagValue))
         {
             return string.IsNullOrWhiteSpace(tagValue)
-                ? ("태그", () => GetFallbackQueryPostsAsync())
+                ? (Ui["태그"], () => GetFallbackQueryPostsAsync())
                 : ($"태그: {tagValue}", () => ApiClient.GetByTagAsync(tagValue));
         }
 
         if (TryReadRecallPrefix(query, ["writer:", "슬로거:"], out var writerValue))
         {
             return string.IsNullOrWhiteSpace(writerValue)
-                ? ("슬로거", () => GetFallbackQueryPostsAsync())
+                ? (Ui["슬로거"], () => GetFallbackQueryPostsAsync())
                 : ($"슬로거: {writerValue}", () => ApiClient.GetByAuthorAsync(writerValue));
         }
 
         if (TryReadRecallPrefix(query, ["series:", "시리즈:", "로그 시리즈:"], out var seriesValue))
         {
             return string.IsNullOrWhiteSpace(seriesValue)
-                ? ("시리즈", () => GetFallbackQueryPostsAsync())
-                : ($"로그 시리즈: {seriesValue}", () => ApiClient.GetBySeriesAsync(seriesValue));
+                ? (Ui["시리즈"], () => GetFallbackQueryPostsAsync())
+                : ($"시리즈: {seriesValue}", () => ApiClient.GetBySeriesAsync(seriesValue));
         }
 
         return null;
@@ -823,13 +851,13 @@ else
         };
     }
 
-    private static string GetPeriodLabel(string period)
+    private string GetPeriodLabel(string period)
     {
         return NormalizePeriodValue(period) switch
         {
-            "month" => "최근 30일 동안",
-            "all" => "전체에서",
-            _ => "최근 7일 동안"
+            "month" => Ui["최근 30일 동안"],
+            "all" => Ui["전체에서"],
+            _ => Ui["최근 7일 동안"]
         };
     }
 
@@ -837,9 +865,9 @@ else
     {
         return normalizedPeriod switch
         {
-            "month" => "최근 30일",
-            "all" => "전체",
-            _ => "최근 7일"
+            "month" => Ui["최근 30일"],
+            "all" => Ui["전체"],
+            _ => Ui["최근 7일"]
         };
     }
 

@@ -21,7 +21,7 @@ namespace Slogs.Data.CompiledModels
                 "Slogs.Data.CommentRecord",
                 typeof(CommentRecord),
                 baseEntityType,
-                propertyCount: 8,
+                propertyCount: 9,
                 navigationCount: 1,
                 foreignKeyCount: 1,
                 unnamedIndexCount: 2,
@@ -68,6 +68,14 @@ namespace Slogs.Data.CompiledModels
                 fieldInfo: typeof(CommentRecord).GetField("<CreatedAt>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
                 sentinel: new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified));
             createdAt.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
+
+            var editionsJson = runtimeEntityType.AddProperty(
+                "EditionsJson",
+                typeof(string),
+                propertyInfo: typeof(CommentRecord).GetProperty("EditionsJson", BindingFlags.Public | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                fieldInfo: typeof(CommentRecord).GetField("<EditionsJson>k__BackingField", BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly),
+                nullable: true);
+            editionsJson.AddAnnotation("Npgsql:ValueGenerationStrategy", NpgsqlValueGenerationStrategy.None);
 
             var parentCommentId = runtimeEntityType.AddProperty(
                 "ParentCommentId",

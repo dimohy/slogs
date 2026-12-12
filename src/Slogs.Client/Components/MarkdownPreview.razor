@@ -5,7 +5,14 @@
     @if (!OperatingSystem.IsBrowser())
     {
         <div class="slogs-markdown-preview__fallback">
-            @((MarkupString)MarkdownRenderer.Render(Value))
+            @if (string.IsNullOrWhiteSpace(Value))
+            {
+                <p class="text-slate-500">@(Ui["내용이 없습니다."])</p>
+            }
+            else
+            {
+                @((MarkupString)MarkdownRenderer.Render(Value))
+            }
         </div>
     }
 </div>

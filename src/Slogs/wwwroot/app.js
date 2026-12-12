@@ -1,3 +1,5 @@
+const slogsUiCopy = document.body.dataset;
+
 (() => {
     if (window.__slogsInteractivityBound) {
         return;
@@ -272,78 +274,6 @@
     };
 })();
 
-window.slogsMobileHeader = (() => {
-    const collapsedClass = "slogs-mobile-header-collapsed";
-    const mediaQuery = window.matchMedia("(max-width: 1279px)");
-    let initialized = false;
-    let lastScrollY = 0;
-    let ticking = false;
-
-    const getScrollY = () => Math.max(0, window.scrollY || window.pageYOffset || 0);
-
-    const isMobileMenuOpen = () => Boolean(document.querySelector(".slogs-mobile-menu-drawer.is-open"));
-
-    const setCollapsed = (collapsed) => {
-        document.body.classList.toggle(collapsedClass, collapsed);
-    };
-
-    const update = () => {
-        ticking = false;
-        const header = document.querySelector("[data-slogs-mobile-header]");
-        const currentY = getScrollY();
-
-        if (!header || !mediaQuery.matches || isMobileMenuOpen()) {
-            setCollapsed(false);
-            lastScrollY = currentY;
-            return;
-        }
-
-        const delta = currentY - lastScrollY;
-        if (currentY < 64) {
-            setCollapsed(false);
-        } else if (delta > 8) {
-            setCollapsed(true);
-        } else if (delta < -8) {
-            setCollapsed(false);
-        }
-
-        lastScrollY = currentY;
-    };
-
-    const requestUpdate = () => {
-        if (ticking) {
-            return;
-        }
-
-        ticking = true;
-        window.requestAnimationFrame(update);
-    };
-
-    const init = () => {
-        if (initialized) {
-            requestUpdate();
-            return;
-        }
-
-        initialized = true;
-        lastScrollY = getScrollY();
-        window.addEventListener("scroll", requestUpdate, { passive: true });
-        window.addEventListener("resize", requestUpdate);
-        mediaQuery.addEventListener?.("change", requestUpdate);
-        requestUpdate();
-    };
-
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", init, { once: true });
-    } else {
-        init();
-    }
-
-    return {
-        init
-    };
-})();
-
 window.slogsInfiniteScroll = (() => {
     const registrations = new WeakMap();
 
@@ -431,9 +361,11 @@ window.slogsVditorRuntime = (() => {
     const cdn = `https://unpkg.com/vditor@${version}`;
     let loadPromise;
     const localizedCodeCopyControls = new WeakSet();
+    const inferredCode = new WeakMap();
+    const commonCodeLanguages = ["csharp", "javascript", "typescript", "java", "cpp", "python", "bash", "powershell"];
     const chromeTranslations = new Map([
-        ["复制到公众号", "WeChat으로 복사"],
-        ["复制到知乎", "Zhihu로 복사"]
+        ["复制到公众号", slogsUiCopy.copyWechat],
+        ["复制到知乎", slogsUiCopy.copyZhihu]
     ]);
 
     const ensureStylesheet = () => {
@@ -508,14 +440,12 @@ window.slogsVditorRuntime = (() => {
         }
     };
 
-    const shouldResetCopyLabel = (label) => !label || /复制|已复制|copy|copied/i.test(label);
-
     const localizeVditorChrome = (host) => {
         if (!host?.querySelectorAll) {
             return;
         }
 
-        for (const element of host.querySelectorAll("[aria-label], [title]")) {
+        for (const element of host.querySelectorAll(":is(.vditor-toolbar, .vditor-panel) :is([aria-label], [title])")) {
             const ariaLabel = element.getAttribute("aria-label");
             const title = element.getAttribute("title");
 
@@ -545,17 +475,14 @@ window.slogsVditorRuntime = (() => {
             control.removeAttribute("onmouseover");
             control.removeAttribute("onclick");
 
-            if (shouldResetCopyLabel(control.getAttribute("aria-label") ?? "")) {
-                control.setAttribute("aria-label", "복사");
-            }
-
             if (localizedCodeCopyControls.has(control)) {
                 continue;
             }
 
             localizedCodeCopyControls.add(control);
+            control.setAttribute("aria-label", slogsUiCopy.copy);
 
-            const resetLabel = () => control.setAttribute("aria-label", "복사");
+            const resetLabel = () => control.setAttribute("aria-label", slogsUiCopy.copy);
             control.addEventListener("mouseover", resetLabel);
             control.addEventListener("focus", resetLabel);
             control.addEventListener("click", async (event) => {
@@ -564,22 +491,40 @@ window.slogsVditorRuntime = (() => {
 
                 try {
                     await writeClipboardText(getCopyText(copy));
-                    control.setAttribute("aria-label", "복사됨");
+                    control.setAttribute("aria-label", slogsUiCopy.copied);
                 } catch {
-                    control.setAttribute("aria-label", "복사 실패");
+                    control.setAttribute("aria-label", slogsUiCopy.copyFailed);
                 }
             });
         }
     };
 
-    const observeCodeCopyControls = (host) => {
-        localizeCodeCopyControls(host);
+    const highlightUnspecifiedCode = (host) => {
+        const highlighter = window.hljs;
+        if (!highlighter) return;
 
-        if (!host || !window.MutationObserver) {
-            return null;
+        for (const code of host.querySelectorAll("pre > code.hljs")) {
+            const language = [...code.classList].find(name => name.startsWith("language-"))?.slice(9);
+            if (language && highlighter.getLanguage(language)) continue;
+
+            const source = code.textContent;
+            const previous = inferredCode.get(code);
+            if (previous?.source === source && previous.html === code.innerHTML) continue;
+
+            const result = highlighter.highlightAuto(source, commonCodeLanguages);
+            if (result.language && result.relevance >= 2 && result.value !== code.innerHTML) {
+                code.innerHTML = result.value;
+            }
+            inferredCode.set(code, { source, html: code.innerHTML });
         }
+    };
 
-        const observer = new MutationObserver(() => localizeCodeCopyControls(host));
+    const observeCodePresentation = (host) => {
+        const update = () => {
+            localizeCodeCopyControls(host);
+            highlightUnspecifiedCode(host);
+        };
+        const observer = new MutationObserver(update);
         observer.observe(host, {
             childList: true,
             subtree: true,
@@ -587,6 +532,7 @@ window.slogsVditorRuntime = (() => {
             attributeFilter: ["aria-label", "onclick", "onmouseover"]
         });
 
+        update();
         return observer;
     };
 
@@ -595,7 +541,7 @@ window.slogsVditorRuntime = (() => {
         load,
         localizeCodeCopyControls,
         localizeVditorChrome,
-        observeCodeCopyControls
+        observeCodePresentation
     };
 })();
 
@@ -615,18 +561,18 @@ window.slogsMarkdownEditor = (() => {
         .replace(/\r?\n/g, " ")
         .trim() || "image";
 
-    const uploadImage = async (file) => {
+    const uploadImage = async (file, path) => {
         const formData = new FormData();
         formData.append("image", file, file.name || "pasted-image.png");
 
-        const response = await fetch("/editor/images", {
+        const response = await fetch(path, {
             method: "POST",
             body: formData,
             credentials: "same-origin"
         });
 
         if (!response.ok) {
-            let error = "이미지 삽입에 실패했습니다.";
+            let error = slogsUiCopy.imageInsertFailed;
             try {
                 const body = await response.json();
                 error = body.error || error;
@@ -665,34 +611,6 @@ window.slogsMarkdownEditor = (() => {
 
     const setDropActive = (host, active) => {
         host.classList.toggle("is-image-dragging", active);
-    };
-
-    const createFallbackEditor = (host, dotNetReference, value, options) => {
-        const textarea = document.createElement("textarea");
-        textarea.className = "slogs-markdown-editor__fallback";
-        textarea.placeholder = options.placeholder ?? "";
-        textarea.value = value ?? "";
-        textarea.style.minHeight = `${options.minHeight ?? 360}px`;
-        textarea.addEventListener("input", () => {
-            dotNetReference.invokeMethodAsync("OnMarkdownChanged", textarea.value);
-        });
-        host.replaceChildren(textarea);
-        return { fallback: textarea };
-    };
-
-    const insertIntoFallback = (textarea, markdown) => {
-        const start = textarea.selectionStart ?? textarea.value.length;
-        const end = textarea.selectionEnd ?? start;
-        const prefix = textarea.value.slice(0, start);
-        const suffix = textarea.value.slice(end);
-        const needsLeadingBreak = prefix.length > 0 && !prefix.endsWith("\n");
-        const needsTrailingBreak = suffix.length > 0 && !suffix.startsWith("\n");
-        const snippet = `${needsLeadingBreak ? "\n\n" : ""}${markdown}${needsTrailingBreak ? "\n\n" : ""}`;
-        textarea.value = `${prefix}${snippet}${suffix}`;
-        const cursor = start + snippet.length;
-        textarea.setSelectionRange(cursor, cursor);
-        textarea.dispatchEvent(new Event("input", { bubbles: true }));
-        textarea.focus();
     };
 
     const placeCaretFromPoint = (container, clientX, clientY) => {
@@ -734,7 +652,9 @@ window.slogsMarkdownEditor = (() => {
         editor.insertValue(formatted);
     };
 
-    const createImageInsertionHandlers = (host, eventTarget, getTarget, notifyChanged) => {
+    const createImageInsertionHandlers = (host, eventTarget, editor, notifyChanged, options = {}) => {
+        const { uploadPath = "/editor/images", fileInput } = options;
+        const controller = new AbortController();
         let dragDepth = 0;
         let isUploading = false;
 
@@ -743,26 +663,26 @@ window.slogsMarkdownEditor = (() => {
                 return;
             }
 
+            if (files.some(file => !isSupportedImage(file))) {
+                setStatus(host, slogsUiCopy.imageSizeError, "error");
+                return;
+            }
+
             isUploading = true;
-            setStatus(host, "이미지 삽입 중...");
+            setStatus(host, slogsUiCopy.imageInserting);
 
             try {
                 for (const file of files) {
-                    const uploadResult = await uploadImage(file);
+                    const uploadResult = await uploadImage(file, uploadPath);
                     const markdown = makeImageMarkdown(uploadResult, file);
-                    const target = getTarget();
-
-                    if (target?.editor) {
-                        insertIntoEditor(target.editor, eventTarget, markdown, sourceEvent);
-                    } else if (target?.fallback) {
-                        insertIntoFallback(target.fallback, markdown);
-                    }
+                    if (controller.signal.aborted) return;
+                    insertIntoEditor(editor, eventTarget, markdown, sourceEvent);
                 }
 
                 notifyChanged();
-                setStatus(host, "이미지 삽입 완료");
+                setStatus(host, slogsUiCopy.imageInserted);
             } catch (error) {
-                setStatus(host, error.message || "이미지 삽입에 실패했습니다.", "error");
+                setStatus(host, error.message || slogsUiCopy.imageInsertFailed, "error");
             } finally {
                 isUploading = false;
                 dragDepth = 0;
@@ -771,7 +691,10 @@ window.slogsMarkdownEditor = (() => {
         };
 
         const paste = (event) => {
-            const files = getImageFiles(event.clipboardData?.items);
+            const files = Array.from(event.clipboardData?.items ?? [])
+                .filter(item => item.kind === "file" && item.type.startsWith("image/"))
+                .map(item => item.getAsFile())
+                .filter(Boolean);
             if (files.length === 0) {
                 return;
             }
@@ -829,18 +752,34 @@ window.slogsMarkdownEditor = (() => {
         ];
 
         for (const { eventName, listener } of listeners) {
-            eventTarget.addEventListener(eventName, listener, true);
+            eventTarget.addEventListener(eventName, listener, { capture: true, signal: controller.signal });
         }
 
-        return listeners;
+        if (fileInput) {
+            fileInput.addEventListener("change", async () => {
+                await insertFiles(Array.from(fileInput.files ?? []));
+                fileInput.value = "";
+            }, { signal: controller.signal });
+        }
+
+        return { dispose: () => controller.abort(), isUploading: () => isUploading };
     };
 
-    const createChangeNotifier = (id, editor, dotNetReference, initialValue) => {
-        let lastValue = initialValue ?? "";
+    const createChangeNotifier = (id, editor, dotNetReference, initialValue, content) => {
+        let original = initialValue;
+        let editorOriginal = editor.getValue();
+        let lastValue = initialValue;
         let timer;
+        let composing = false;
+        const controller = new AbortController();
 
-        const notify = (markdown) => {
-            const nextValue = markdown ?? "";
+        const read = () => {
+            const markdown = editor.getValue();
+            return markdown === editorOriginal ? original : markdown;
+        };
+        const notify = () => {
+            if (composing) return;
+            const nextValue = read();
             if (nextValue === lastValue) {
                 return;
             }
@@ -859,18 +798,27 @@ window.slogsMarkdownEditor = (() => {
             }, 20);
         };
 
-        const readAndNotify = () => {
-            try {
-                notify(editor.getValue());
-            } catch {
-                // Vditor can briefly report no current mode while reconciling IR state.
-            }
-        };
+        content.addEventListener("compositionstart", () => { composing = true; }, { signal: controller.signal });
+        content.addEventListener("compositionend", () => {
+            composing = false;
+            requestAnimationFrame(() => { if (!controller.signal.aborted) notify(); });
+        }, { signal: controller.signal });
 
-        return { notify, readAndNotify };
+        return {
+            read, notify,
+            isComposing: () => composing,
+            setValue(value) {
+                if (read() === value) return;
+                window.clearTimeout(timer);
+                editor.setValue(value);
+                original = lastValue = value;
+                editorOriginal = editor.getValue();
+            },
+            dispose() { controller.abort(); window.clearTimeout(timer); }
+        };
     };
 
-    const init = async (id, dotNetReference, value, options = {}) => {
+    const init = async (id, dotNetReference, value, options, fileInput) => {
         const host = document.getElementById(id);
         if (!host) {
             return;
@@ -878,26 +826,18 @@ window.slogsMarkdownEditor = (() => {
 
         dispose(id);
 
-        try {
-            await window.slogsVditorRuntime.load();
-        } catch {
-            const fallbackInstance = createFallbackEditor(host, dotNetReference, value, options);
-            const imageListeners = createImageInsertionHandlers(
-                host,
-                fallbackInstance.fallback,
-                () => fallbackInstance,
-                () => fallbackInstance.fallback.dispatchEvent(new Event("input", { bubbles: true })));
-            editors.set(id, { ...fallbackInstance, imageEventTarget: fallbackInstance.fallback, imageListeners });
-            return;
-        }
+        await window.slogsVditorRuntime.load();
+        if (!host.isConnected) return;
 
         let editor;
         let changeNotifier;
+        let afterInit;
+        const ready = new Promise(resolve => { afterInit = resolve; });
         editor = new window.Vditor(id, {
             mode: "ir",
             value: value ?? "",
             cdn: window.slogsVditorRuntime.cdn,
-            lang: "ko_KR",
+            lang: slogsUiCopy.editorLocale,
             theme: "classic",
             icon: "material",
             minHeight: options.minHeight ?? 360,
@@ -908,7 +848,7 @@ window.slogsMarkdownEditor = (() => {
                 enable: true,
                 type: "markdown"
             },
-            placeholder: options.placeholder ?? "",
+            placeholder: options.placeholder,
             toolbar: [
                 "headings",
                 "bold",
@@ -928,86 +868,59 @@ window.slogsMarkdownEditor = (() => {
                 "undo",
                 "redo"
             ],
-            input: (markdown) => {
-                changeNotifier?.notify(markdown);
+            input: () => {
+                changeNotifier?.notify();
                 window.setTimeout(() => window.slogsVditorRuntime.localizeCodeCopyControls(host), 0);
             },
-            after: () => {
-                changeNotifier?.readAndNotify();
-                window.slogsVditorRuntime.localizeCodeCopyControls(host);
-            }
+            after: afterInit
         });
 
-        changeNotifier = createChangeNotifier(id, editor, dotNetReference, value);
-        const eventTarget = host.querySelector(".vditor-content") ?? host;
-        const copyLocalizationObserver = window.slogsVditorRuntime.observeCodeCopyControls(host);
-        const eventNames = ["input", "keyup", "paste", "compositionend"];
-        const listeners = eventNames.map((eventName) => {
-            const listener = () => changeNotifier.readAndNotify();
-            eventTarget.addEventListener(eventName, listener, true);
-            return { eventName, listener };
+        editors.set(id, { editor });
+        let timeout;
+        try {
+            await Promise.race([ready, new Promise((_, reject) => {
+                timeout = window.setTimeout(() => reject(new Error("Markdown editor did not load")), 20000);
+            })]);
+        } finally {
+            window.clearTimeout(timeout);
+        }
+        if (editors.get(id)?.editor !== editor) return;
+        const eventTarget = host.querySelector(".vditor-ir .vditor-reset");
+        if (!eventTarget) throw new Error("Markdown editing surface is missing");
+        eventTarget.setAttribute("role", "textbox");
+        eventTarget.setAttribute("aria-multiline", "true");
+        eventTarget.setAttribute("aria-placeholder", options.placeholder);
+        if (options.labelId) eventTarget.setAttribute("aria-labelledby", options.labelId);
+        const codeObserver = window.slogsVditorRuntime.observeCodePresentation(host);
+        changeNotifier = createChangeNotifier(id, editor, dotNetReference, value ?? "", eventTarget);
+        const images = createImageInsertionHandlers(host, eventTarget, editor, changeNotifier.notify, {
+            uploadPath: options.uploadPath,
+            fileInput
         });
-        const imageListeners = createImageInsertionHandlers(
-            host,
-            eventTarget,
-            () => editors.get(id),
-            () => changeNotifier.readAndNotify());
-
-        editors.set(id, { editor, eventTarget, listeners, imageEventTarget: eventTarget, imageListeners, copyLocalizationObserver });
+        editors.set(id, { editor, host, changeNotifier, images, codeObserver });
+        if (document.activeElement === host.parentElement) eventTarget.focus();
     };
 
     const setValue = (id, value) => {
+        editors.get(id)?.changeNotifier?.setValue(value ?? "");
+    };
+
+    const getValue = (id) => {
         const instance = editors.get(id);
-        const nextValue = value ?? "";
-
-        if (instance?.editor) {
-            const applyEditorValue = () => {
-                const liveInstance = editors.get(id);
-                if (liveInstance?.editor !== instance.editor) {
-                    return true;
-                }
-
-                try {
-                    instance.editor.setValue(nextValue);
-                    return true;
-                } catch {
-                    return false;
-                }
-            };
-
-            try {
-                if (instance.editor.getValue() === nextValue) {
-                    return;
-                }
-            } catch {
-                // Vditor can briefly report no current mode while it is reconciling IR state.
-            }
-
-            if (!applyEditorValue()) {
-                window.setTimeout(applyEditorValue, 100);
-            }
+        if (!instance?.changeNotifier) return null;
+        if (instance.images.isUploading() || instance.changeNotifier.isComposing()) {
+            setStatus(instance.host, slogsUiCopy.waitForInput, "error");
+            return null;
         }
 
-        if (instance?.fallback && instance.fallback.value !== nextValue) {
-            instance.fallback.value = nextValue;
-        }
+        return instance.changeNotifier.read();
     };
 
     const dispose = (id) => {
         const instance = editors.get(id);
-        if (instance?.eventTarget && instance.listeners) {
-            for (const { eventName, listener } of instance.listeners) {
-                instance.eventTarget.removeEventListener(eventName, listener, true);
-            }
-        }
-
-        if (instance?.imageEventTarget && instance.imageListeners) {
-            for (const { eventName, listener } of instance.imageListeners) {
-                instance.imageEventTarget.removeEventListener(eventName, listener, true);
-            }
-        }
-
-        instance?.copyLocalizationObserver?.disconnect();
+        instance?.changeNotifier?.dispose();
+        instance?.images?.dispose();
+        instance?.codeObserver?.disconnect();
 
         if (instance?.editor) {
             instance.editor.destroy();
@@ -1018,6 +931,7 @@ window.slogsMarkdownEditor = (() => {
     return {
         init,
         setValue,
+        getValue,
         dispose
     };
 })();
@@ -1058,8 +972,97 @@ window.slogsAuthApi = (() => {
     };
 })();
 
+// One read per public article, including its replies. Editors and private previews have no source.
+const bindContentLinks = (() => {
+    const pages = new WeakMap();
+    const numbers = new Intl.NumberFormat(document.documentElement.lang);
+    const request = async (url, options) => {
+        const response = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", ...options });
+        if (!response.ok) throw new Error("Link count request failed (" + response.status + ")");
+        return response.json();
+    };
+
+    const destination = (href, data) => {
+        if (!href || href.trimStart().startsWith("#") || !URL.canParse(href, document.baseURI)) return null;
+        const url = new URL(href, document.baseURI);
+        if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return null;
+        if (data.linkTopic && ["space.slogs.dev", "slogs.dev", location.hostname].includes(url.hostname) &&
+            url.pathname.startsWith("/@") && url.search === "?lang=" + data.linkLanguage) url.search = "";
+        return url.href;
+    };
+
+    const show = (link, count) => {
+        if (!count) return;
+        let badge = link.nextElementSibling;
+        if (!badge?.classList.contains("slogs-link-count")) {
+            badge = document.createElement("span");
+            badge.className = "slogs-link-count";
+            badge.setAttribute("role", "img");
+            link.after(badge);
+        }
+        badge.textContent = numbers.format(count);
+        badge.title = slogsUiCopy.linkClicks + " · " + badge.textContent;
+        badge.setAttribute("aria-label", badge.title);
+    };
+
+    const connect = (root, endpoint) => {
+        const links = new Map();
+        const counts = new Map();
+        const update = (key, count) => {
+            // An earlier response can arrive after a more recent click.
+            if (count <= (counts.get(key) ?? 0)) return;
+            counts.set(key, count);
+            const group = links.get(key);
+            group?.forEach(link => link.isConnected ? show(link, count) : group.delete(link));
+        };
+        request(endpoint).then(rows => {
+            for (const row of rows) update((row.replyId ?? "") + "|" + destination(row.href, root.dataset), row.count);
+        }).catch(error => console.warn(error.message));
+        return { endpoint, links, counts, update };
+    };
+
+    return host => {
+        const root = host.closest("[data-link-topic], [data-link-post]");
+        if (!root) return;
+        const data = root.dataset;
+        const replyId = host.closest("[data-link-reply]")?.dataset.linkReply;
+        const source = data.linkTopic ? "topic/" + data.linkTopic : "post/" + data.linkPost;
+        const query = new URLSearchParams({ lang: data.linkLanguage });
+        if (data.linkRevision) query.set("revision", data.linkRevision);
+        const endpoint = "/api/link-clicks/" + source + "?" + query;
+        let page = pages.get(root);
+        for (const link of host.querySelectorAll("a[href]:not([download])")) {
+            const href = link.getAttribute("href");
+            const target = destination(href, data);
+            if (!target || link.closest("pre, .vditor-copy")) continue;
+            if (page?.endpoint !== endpoint) {
+                page = connect(root, endpoint);
+                pages.set(root, page);
+            }
+            const key = (replyId ?? "") + "|" + target;
+            if (!page.links.has(key)) page.links.set(key, new Set());
+            const group = page.links.get(key);
+            if (group.has(link)) continue;
+            group.add(link);
+            show(link, page.counts.get(key));
+            const record = event => {
+                if (!event.isTrusted || event.defaultPrevented || event.altKey ||
+                    event.button !== (event.type === "click" ? 0 : 1)) return;
+                request(endpoint, {
+                    method: "POST", keepalive: true,
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ href, replyId })
+                }).then(count => page.update(key, count)).catch(error => console.warn(error.message));
+            };
+            link.addEventListener("click", record);
+            link.addEventListener("auxclick", record);
+        }
+    };
+})();
+
 window.slogsMarkdownPreview = (() => {
-    const renderCounters = new Map();
+    const renderCounters = new WeakMap();
+    const codeObservers = new WeakMap();
 
     const render = async (id, value, fallbackHtml) => {
         const host = document.getElementById(id);
@@ -1069,30 +1072,34 @@ window.slogsMarkdownPreview = (() => {
 
         const markdown = value ?? "";
         const shell = host.closest("[data-markdown-preview-shell]");
-        const token = (renderCounters.get(id) ?? 0) + 1;
-        renderCounters.set(id, token);
+        const token = (renderCounters.get(host) ?? 0) + 1;
+        renderCounters.set(host, token);
         host.setAttribute("data-card-click-ignore", "");
 
         if (!markdown.trim()) {
             host.classList.remove("vditor-reset");
-            host.innerHTML = typeof fallbackHtml === "string"
-                ? fallbackHtml
-                : '<p class="text-slate-500">내용이 없습니다.</p>';
+            const empty = document.createElement("p");
+            empty.className = "text-slate-500";
+            empty.textContent = slogsUiCopy.emptyContent;
+            host.replaceChildren(empty);
             shell?.classList.add("is-rendered");
             return;
         }
 
         try {
             await window.slogsVditorRuntime.load();
-            if (renderCounters.get(id) !== token) {
+            if (renderCounters.get(host) !== token) {
                 return;
             }
 
             host.innerHTML = "";
             host.classList.add("vditor-reset");
+            if (!codeObservers.has(host)) {
+                codeObservers.set(host, window.slogsVditorRuntime.observeCodePresentation(host));
+            }
             await window.Vditor.preview(host, markdown, {
                 cdn: window.slogsVditorRuntime.cdn,
-                lang: "ko_KR",
+                lang: slogsUiCopy.editorLocale,
                 mode: "light",
                 anchor: 0,
                 speech: {
@@ -1107,13 +1114,13 @@ window.slogsMarkdownPreview = (() => {
                     current: "light"
                 }
             });
-            window.slogsVditorRuntime.localizeCodeCopyControls(host);
             shell?.classList.add("is-rendered");
         } catch {
             host.classList.remove("vditor-reset");
             host.innerHTML = typeof fallbackHtml === "string" ? fallbackHtml : "";
             shell?.classList.add("is-rendered");
         }
+        if (renderCounters.get(host) === token) bindContentLinks(host);
     };
 
     return {
@@ -1271,12 +1278,12 @@ body.slogs-lightbox-open { overflow: hidden; }
         scaleLabel.className = "slogs-lightbox-scale";
         scaleLabel.textContent = "100%";
 
-        toolbar.appendChild(makeButton("\u2212", "축소", null, () => zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1 / ZOOM_STEP)));
+        toolbar.appendChild(makeButton("\u2212", slogsUiCopy.zoomOut, null, () => zoomAt(window.innerWidth / 2, window.innerHeight / 2, 1 / ZOOM_STEP)));
         toolbar.appendChild(scaleLabel);
-        toolbar.appendChild(makeButton("+", "확대", null, () => zoomAt(window.innerWidth / 2, window.innerHeight / 2, ZOOM_STEP)));
-        toolbar.appendChild(makeButton("원본", "원본 크기", null, showOriginalSize));
-        toolbar.appendChild(makeButton("맞춤", "화면 맞춤", null, fitToScreen));
-        toolbar.appendChild(makeButton("\u00D7", "닫기", "slogs-lightbox-btn--close", close));
+        toolbar.appendChild(makeButton("+", slogsUiCopy.zoomIn, null, () => zoomAt(window.innerWidth / 2, window.innerHeight / 2, ZOOM_STEP)));
+        toolbar.appendChild(makeButton(slogsUiCopy.original, slogsUiCopy.originalSize, null, showOriginalSize));
+        toolbar.appendChild(makeButton(slogsUiCopy.fit, slogsUiCopy.fitScreen, null, fitToScreen));
+        toolbar.appendChild(makeButton("\u00D7", slogsUiCopy.close, "slogs-lightbox-btn--close", close));
 
         overlay.appendChild(backdrop);
         overlay.appendChild(stage);

@@ -1,0 +1,43 @@
+@page "/forum/inbox"
+@inject IForumQueries Forum
+@inject SlogsAuthState Auth
+
+<PageTitle>내게 온 답글 | slogs</PageTitle>
+<section class="forum-page forum-narrow">
+    <a class="forum-back" href="/forum">← 포럼</a>
+    <h1>내게 온 답글</h1>
+    @if (Auth.CurrentUser is null)
+    {
+        <p><a href="/login?returnUrl=%2Fforum%2Finbox">@(Ui["로그인"])</a>하고 답글을 확인하세요.</p>
+    }
+    else if (items.Length == 0)
+    {
+        <p class="forum-empty">@(Ui["아직 받은 답글이 없습니다."])</p>
+    }
+    else
+    {
+        <ul class="forum-topic-list">
+            @foreach (var item in items)
+            {
+                <li>
+                    <div class="forum-topic-copy">
+                        <a class="forum-topic-title" href="@(ForumBoards.TopicPath(item.TopicId) + $"#reply-{item.ReplyId:D}")">@item.TopicTitle</a>
+                        <span class="forum-meta">@("@" + item.Author) · @ForumUi.Time(Ui, item.CreatedAt)</span>
+                        <p>@(item.IsMarkdown ? MarkdownRenderer.ToPlainText(item.Body) : item.Body)</p>
+                    </div>
+                </li>
+            }
+        </ul>
+    }
+</section>
+
+@code {
+    private ForumInboxItem[] items = [];
+    protected override async Task OnInitializedAsync()
+    {
+        if (Auth.CurrentUser is not null)
+        {
+            items = await Forum.InboxAsync();
+        }
+    }
+}
