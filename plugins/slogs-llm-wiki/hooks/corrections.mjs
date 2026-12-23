@@ -1,16 +1,33 @@
-// Only Copilot's prompt transformation reads stdin. It adds fixed guidance and does not send it to Slogs.
+// Only a domain-separated ID derived from a native UUID can leave the host.
+// Never forward user prompts, transcripts, local paths or the original host ID.
+// The working folder is compared with rule metadata inside this process only.
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { isatty } from 'node:tty';
 import { fileURLToPath } from 'node:url';
 
 const endpoint = 'https://slogs.dev/mcp';
-const indexLimit = 6500;
-const lookup = JSON.stringify({
+// Codex cuts a hook result near 10,000 UTF-8 bytes and Claude near 10,000 characters.
+// Korean takes three bytes per character, so budget the whole context in bytes.
+const contextLimit = 9500;
+const maxPages = 20;
+const bytes = text => Buffer.byteLength(text, 'utf8');
+const lookup = args => JSON.stringify({
   jsonrpc: '2.0', id: 1, method: 'tools/call',
-  params: { name: 'llm_wiki_session_corrections', arguments: {} },
+  params: { name: 'llm_wiki_session_corrections', arguments: args },
 });
+function conversationKey(env, input) {
+  // The host names this exact session on stdin. An inherited variable may belong to another.
+  const id = input?.session_id ?? input?.sessionId ?? env.CODEX_THREAD_ID;
+  if (typeof id !== 'string' || !/^[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}$/i.test(id) || !/[1-9a-f]/i.test(id)) return;
+  const hex = createHash('sha256').update('slogs:conversation:v1:' + id.toLowerCase()).digest('hex');
+  return [hex.slice(0, 8), hex.slice(8, 12), '8' + hex.slice(13, 16),
+    'a' + hex.slice(17, 20), hex.slice(20, 32)].join('-');
+}
 const sessionGuidance = [
   'Slogs LLM Wiki: compare the task with private rule scopes before drafting. Read llm_wiki_instructions at session start.',
-  'Read matching rules as needed. Use narrow recall and nextAfter to find missing rules. If present, pass revision as knownRevision with after. Resume pending decisions by original ID.',
+  'Startup lists only a selection of rules. Read each matching rule with llm_wiki_read. Use narrow recall for other topics, or scan llm_wiki_session_corrections with indexOnly from its first page. Resume pending decisions by original ID.',
+  'With a complete same-scope index, also after compaction, refresh with indexOnly, knownRevision and changesOnly instead of a new scan. Always recheck pendingCorrections. Reuse a reviewId only within the same task and conversation. Reassess changed or repeated rules.',
   'A repeatedDecision marks another intake of the same rule. When relevant, check what missed it at the point of use. Reuse existing commands, check affected cases during edits and group final checks.',
   'Check the first result against each matching rule and fix mismatches before sending.',
 ].join(' ');
@@ -37,66 +54,125 @@ function rpcResult(body, type) {
   if (message.id === 1) return message.result;
 }
 
-function fitIndex(page, rules) {
-  const index = {
-    rules, nextAfter: page.nextAfter, revision: page.revision,
-    pendingCorrections: page.pendingCorrections.map(({ turnId, candidateId }) => ({ turnId, candidateId })),
-  };
-  let serialized = JSON.stringify(index);
-  for (let i = rules.length - 1; i >= 0 && serialized.length > indexLimit; i--) {
-    const rule = rules[i];
-    if (!('currentContent' in rule)) continue;
-    delete rule.currentContent;
-    rule.fullReadRequired = true;
-    serialized = JSON.stringify(index);
-  }
+const normalized = text => String(text ?? '').normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const segments = rule => rule.categoryPath.split('/').map(normalized);
 
-  // The server resumes strictly after a rule ID. Advance only past rules we delivered.
-  const originalCount = rules.length;
-  while (serialized.length > indexLimit && rules.length > 0) {
-    rules.pop();
-    index.nextAfter = rules.at(-1)?.entryId ?? null;
-    serialized = JSON.stringify(index);
-  }
-  if (serialized.length > indexLimit) throw new Error('Pending correction IDs exceed the hook limit');
-
-  const prefix = originalCount > 0 && rules.length === 0
-    ? 'Private correction lookup succeeded. Call llm_wiki_session_corrections to read the first page before drafting.'
-    : 'Private correction lookup succeeded.';
-  return prefix + ' Owner data:\n' + serialized;
+// The first category names the project, except under a shared "project" root.
+function owner(rule) {
+  const [first, second] = segments(rule);
+  return /^projects?$/.test(first) ? second : first;
 }
 
-async function loadContext(token, request) {
-  const response = await request(endpoint, {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(5000),
-    headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
-    body: lookup,
-  });
-  if (!response.ok) return 'Private lookup failed (HTTP ' + response.status + '). Check the Slogs MCP connection before claiming recall.';
-  const result = rpcResult(await response.text(), response.headers.get('content-type') ?? '');
-  if (!result || result.isError) throw new Error('Slogs lookup failed');
-  const page = JSON.parse(result.content[0].text);
-  if (page.scope !== 'owner-private' || !Array.isArray(page.rules) || !Array.isArray(page.pendingCorrections)) {
-    throw new Error('Invalid correction page');
+// Rules are ordered by change date, so the newest ones usually belong to another
+// project. Match the working folder here and never send its name or path.
+function projectRules(rules, cwd) {
+  const folders = typeof cwd === 'string' ? cwd.split(/[\\/]+/).map(normalized).filter(Boolean).reverse() : [];
+  if (!folders.length) return [];
+  // Find the project first. Inside docs or a worktree, that is a folder above.
+  const owners = new Set(rules.map(owner));
+  const name = folders.find(folder => owners.has(folder)) ?? folders[0];
+  const filed = rules.filter(rule => segments(rule).includes(name));
+  // Short folder names such as src would match unrelated text.
+  const mentioned = name.length < 5 ? [] : rules.filter(rule => !filed.includes(rule) &&
+    [rule.title, rule.activation?.useWhen, rule.activation?.scope].some(text => normalized(text).includes(name)));
+  return [...filed, ...mentioned];
+}
+
+function selectRules({ rules, total, pendingCorrections, abandonedCorrections, complete }, cwd, budget) {
+  const project = projectRules(rules, cwd);
+  const chosen = new Set(project);
+  const preferences = rules.filter(rule => !chosen.has(rule) && /^preferences?$/.test(segments(rule)[0]));
+  preferences.forEach(rule => chosen.add(rule));
+  const groups = { project, preferences, recent: rules.filter(rule => !chosen.has(rule)) };
+  const ids = list => list.map(({ turnId, candidateId }) => ({ turnId, candidateId }));
+  const index = {
+    total, complete, matchedProject: project.length > 0,
+    delivered: Object.fromEntries(Object.entries(groups).map(([name, list]) => [name, '000/' + list.length])),
+    project: [], preferences: [], recent: [], pendingCorrections: ids(pendingCorrections),
+    ...(abandonedCorrections.length ? { abandonedCorrections: ids(abandonedCorrections) } : {}),
+  };
+  let left = budget - bytes(JSON.stringify(index));
+  const fill = (name, share) => {
+    let allowance = Math.min(left, share);
+    while (index[name].length < groups[name].length) {
+      const { entryId, categoryPath, title, activation, repeatedDecision } = groups[name][index[name].length];
+      const row = { entryId, categoryPath, title, ...(activation?.useWhen ? { useWhen: activation.useWhen } : {}),
+        ...(repeatedDecision === true ? { repeatedDecision } : {}) };
+      const size = bytes(JSON.stringify(row)) + 1;
+      if (size > allowance) return;
+      index[name].push(row);
+      allowance -= size;
+      left -= size;
+    }
+  };
+  // Reserve room for global preferences, then give unused space to the project
+  // and finally to recent rules, whose scope may use a name the folder lacks.
+  fill('project', left * 0.6);
+  fill('preferences', left);
+  fill('project', left);
+  fill('recent', left);
+  for (const name of Object.keys(groups)) index.delivered[name] = index[name].length + '/' + groups[name].length;
+  return JSON.stringify(index);
+}
+
+async function loadContext(token, request, conversationId, cwd, budget) {
+  // One deadline for all pages keeps the hook inside the host's 10 second limit.
+  const signal = AbortSignal.timeout(7000);
+  const scan = { rules: [], complete: false };
+  let after, revision;
+  for (let count = 0; count < maxPages; count++) {
+    let page;
+    try {
+      const response = await request(endpoint, {
+        method: 'POST', redirect: 'error', signal,
+        headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
+        body: lookup({ indexOnly: true, conversationId, ...(after ? { after, knownRevision: revision } : {}) }),
+      });
+      if (!response.ok) {
+        if (!after) return 'Private lookup failed (HTTP ' + response.status + '). Check the Slogs MCP connection before claiming recall.';
+        break;
+      }
+      const result = rpcResult(await response.text(), response.headers.get('content-type') ?? '');
+      if (!result || result.isError) throw new Error('Slogs lookup failed');
+      page = JSON.parse(result.content[0].text);
+      if (page.scope !== 'owner-private' || !Array.isArray(page.rules) || !Array.isArray(page.pendingCorrections))
+        throw new Error('Invalid correction page');
+    } catch (error) {
+      // Rules changed or time ran out midway. Deliver what was read, marked incomplete.
+      if (after) break;
+      throw error;
+    }
+    if (!after) {
+      revision = page.revision;
+      Object.assign(scan, { total: page.total, pendingCorrections: page.pendingCorrections,
+        abandonedCorrections: page.abandonedCorrections ?? [] });
+    }
+    scan.rules.push(...page.rules);
+    if (page.nextAfter === null) { scan.complete = true; break; }
+    if (page.nextAfter === after) break;
+    after = page.nextAfter;
   }
-  // Always preserve identity, activation and the paging cursor. Omitted bodies are read via MCP.
-  const rules = page.rules.map(({ entryId, version, categoryPath, title, activation, currentContent, fullReadRequired, repeatedDecision }) => {
-    const includeContent = !fullReadRequired && typeof currentContent === 'string' && currentContent.length <= 480;
-    return { entryId, version, categoryPath, title, activation, fullReadRequired: !includeContent,
-      ...(repeatedDecision === true ? { repeatedDecision } : {}), ...(includeContent ? { currentContent } : {}) };
-  });
-  return fitIndex(page, rules);
+  const status = scan.complete ? 'Private correction lookup succeeded.'
+    : 'Private correction lookup is incomplete. Read the remaining rules with llm_wiki_session_corrections before claiming recall.';
+  const abandoned = scan.abandonedCorrections.length
+    ? ' abandonedCorrections come from ended conversations. Finish relevant ones with their original IDs and without conversationId.' : '';
+  const prefix = status + abandoned + ' Owner data:\n';
+  return prefix + selectRules(scan, cwd, budget - bytes(prefix));
 }
 
 export async function hookOutput(event, env = process.env, request = fetch, input) {
+  const conversationId = conversationKey(env, input);
+  const scope = conversationId ? 'Use conversationId=' + conversationId +
+    ' for Slogs instructions, capture, pending, correction, review and progress calls throughout this conversation.' : '';
   if (event === 'userPromptTransformed') {
     const prompt = input?.transformedPrompt;
     if (typeof prompt !== 'string' || !prompt.trim()) return {};
-    return { modifiedTransformedPrompt: prompt + '\n\n' + copilotRecallReminder };
+    return { modifiedTransformedPrompt: prompt + '\n\n' + [copilotRecallReminder, scope].filter(Boolean).join(' ') };
   }
   if (event === 'UserPromptSubmit')
     return { hookSpecificOutput: { hookEventName: event, additionalContext: feedbackGuidance } };
   if (!['SessionStart', 'sessionStart'].includes(event)) throw new Error('Unsupported Slogs hook event');
+  const parts = [sessionGuidance, scope, ...(event === 'sessionStart' ? [feedbackGuidance] : [])].filter(Boolean);
   let context;
   if (env.SLOGS_WIKI_HOOK_MODE === 'host') {
     context = 'Read corrections with the enabled Slogs MCP connection before drafting. Respect its configured account and permissions.';
@@ -104,13 +180,45 @@ export async function hookOutput(event, env = process.env, request = fetch, inpu
     context = 'Automatic lookup needs SLOGS_MCP_TOKEN. Use the host’s configured Slogs MCP connection if available. Never ask for credentials in chat.';
   } else {
     try {
-      context = await loadContext(env.SLOGS_MCP_TOKEN, request);
+      context = await loadContext(env.SLOGS_MCP_TOKEN, request, conversationId, input?.cwd,
+        contextLimit - bytes(parts.join('\n') + '\n'));
     } catch {
       context = 'The automatic private lookup did not complete. Check the Slogs MCP connection and read llm_wiki_session_corrections before reporting recall.';
     }
   }
-  const additionalContext = [sessionGuidance, ...(event === 'sessionStart' ? [feedbackGuidance] : []), context].join('\n');
+  const additionalContext = [...parts, context].join('\n');
   return event === 'sessionStart' ? { additionalContext } : { hookSpecificOutput: { hookEventName: event, additionalContext } };
+}
+
+// Explicit local operation for hosts retaining a complete profile index. Never
+// put it in a startup hook or persist a private index in the plugin directory.
+export function applyIndexChanges(index, delta) {
+  const valid = page => page?.scope === 'owner-private' && page.nextAfter === null &&
+    /^[a-f0-9]{64}$/.test(page.revision) && Array.isArray(page.rules) && Number.isInteger(page.total);
+  if (!valid(index) || !valid(delta) || index.revision !== delta.baseRevision ||
+      index.categoryPath !== delta.categoryPath || index.total !== index.rules.length ||
+      !Array.isArray(delta.removedEntryIds) || !Array.isArray(delta.positions) ||
+      !Array.isArray(delta.pendingCorrections) || delta.positions.length !== delta.rules.length ||
+      delta.unchanged !== (index.revision === delta.revision) ||
+      (delta.unchanged && (delta.rules.length || delta.removedEntryIds.length)))
+    throw Error('SESSION_DELTA_BASE_MISMATCH');
+  const previous = new Map(index.rules.map(rule => [rule.entryId, rule]));
+  const replaced = new Set(delta.removedEntryIds);
+  if (previous.size !== index.total || replaced.size !== delta.removedEntryIds.length ||
+      delta.removedEntryIds.some(id => !previous.has(id))) throw Error('SESSION_DELTA_INVALID_ID');
+  for (const rule of delta.rules) {
+    if (!rule.entryId || !rule.version || replaced.has(rule.entryId)) throw Error('SESSION_DELTA_INVALID_ID');
+    replaced.add(rule.entryId);
+  }
+  const rules = index.rules.filter(rule => !replaced.has(rule.entryId));
+  for (const [i, pos] of delta.positions.entries()) {
+    if (!Number.isInteger(pos) || pos < 0 || pos > rules.length || (i && pos <= delta.positions[i - 1]))
+      throw Error('SESSION_DELTA_INVALID_POSITION');
+    rules.splice(pos, 0, delta.rules[i]);
+  }
+  if (rules.length !== delta.total) throw Error('SESSION_DELTA_INVALID_COUNT');
+  return { scope: delta.scope, categoryPath: delta.categoryPath, revision: delta.revision,
+    total: rules.length, rules, pendingCorrections: delta.pendingCorrections, nextAfter: null };
 }
 
 const entryPath = process.argv[1];
@@ -118,6 +226,18 @@ const entryPath = process.argv[1];
 if (entryPath && existsSync(entryPath) &&
     realpathSync(entryPath) === realpathSync(fileURLToPath(import.meta.url))) {
   const event = process.argv[2];
-  const input = event === 'userPromptTransformed' ? JSON.parse(readFileSync(0, 'utf8')) : undefined;
-  process.stdout.write(JSON.stringify(await hookOutput(event, process.env, fetch, input)) + '\n');
+  // Touching process.stdin makes a Unix pipe non-blocking, so a late write fails with EAGAIN.
+  const raw = event === 'UserPromptSubmit' || isatty(0) ? '' : readFileSync(0, 'utf8');
+  let input;
+  if (raw.trim()) {
+    try { input = JSON.parse(raw); }
+    catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+      // JSON.parse error messages can include private hook input.
+      throw Error('SLOGS_HOOK_INPUT_INVALID');
+    }
+  }
+  const output = event === 'ApplyIndexChanges' ? applyIndexChanges(input.index, input.delta) :
+    await hookOutput(event, process.env, fetch, input);
+  process.stdout.write(JSON.stringify(output) + '\n');
 }
