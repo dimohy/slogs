@@ -1,7 +1,7 @@
 {
   "name": "slogs-llm-wiki",
-  "version": "1.0.12",
-  "description": "Load scoped Slogs LLM Wiki corrections before drafting and remember reusable feedback privately.",
+  "version": "1.0.13",
+  "description": "Load the text of your private Slogs LLM Wiki rules at session start and after compaction, and check new items in folders those rules name. Prompts, commands and conversation text are never sent.",
   "author": {
     "name": "Slogs"
   },

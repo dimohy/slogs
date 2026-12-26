@@ -10,6 +10,27 @@
             "timeout": 10
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "statusMessage": "답변 전에 Slogs에서 공통 기준 본문 읽기",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/rules.mjs\" Preferences",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "compact",
+        "hooks": [
+          {
+            "type": "command",
+            "statusMessage": "압축 뒤에 이 대화에서 읽은 Slogs 기준 다시 읽기",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/rules.mjs\" ReadAgain",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "UserPromptSubmit": [
@@ -19,6 +40,30 @@
             "type": "command",
             "statusMessage": "이번 대화에서 다시 쓸 판단 확인",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/corrections.mjs\" UserPromptSubmit",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "mcp__.*__llm_wiki_read$",
+        "hooks": [
+          {
+            "type": "command",
+            "statusMessage": "이 대화에서 읽은 Slogs 기준 기억하기",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/rules.mjs\" RuleRead",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|PowerShell|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "statusMessage": "새로 생긴 폴더가 내 Slogs 기준에 맞는지 확인",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/rules.mjs\" NewItems",
             "timeout": 10
           }
         ]

@@ -18,7 +18,7 @@ if f"https://slogs.dev/downloads/{filename}" not in guide.read_text(encoding="ut
     raise ValueError("The installation guide must link to this release.")
 
 files = [root / ".agents/plugins/marketplace.json", root / ".claude-plugin/marketplace.json", guide]
-files += [plugin / name for name in [*manifests, "hooks/codex.json", "hooks/copilot.json", "hooks/claude.json", "hooks/corrections.mjs"]]
+files += [plugin / name for name in [*manifests, "hooks/codex.json", "hooks/copilot.json", "hooks/claude.json", "hooks/corrections.mjs", "hooks/rules.mjs"]]
 # The packaged inputs are text. Git may check them out with CRLF on Windows.
 payloads = {path.relative_to(root).as_posix(): path.read_bytes().replace(b"\r\n", b"\n") for path in files}
 output = root / "src/Slogs/wwwroot/downloads" / filename
