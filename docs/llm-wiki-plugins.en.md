@@ -77,6 +77,12 @@ Since 1.0.2, all three tools retrieve personal rules at session start. The hook 
 
 The agent checks its first result against relevant rules and corrects any mismatch. Since 1.0.12, the hook reads the full rule list. It selects rules that match your working folder and general preferences first, then fills the remaining space with recent rules. The comparison happens only on your computer. The hook also provides open intake IDs. The agent uses MCP to read the full text and any rules that were not selected. When you agree on a reusable decision, the agent records it privately with its scope. The hook does not classify or save feedback.
 
+Since 1.0.13, Claude Code also receives the text of your rules, not just their titles. At session start and right after compaction, the hook delivers the current text of your general preferences (the `preference` category), up to 9,800 characters, and says how many rules did not fit. After compaction, it reads up to eight of the rules most recently opened with `llm_wiki_read` again.
+
+If a rule's title names a folder and its text shows a path in that folder, the hook checks for new items there right after the agent runs a command or writes a file. If an item is in a place the rule does not mention, the hook shows the rule again and asks the agent to move it. It never blocks the command or moves files itself. The check runs on your computer, and only the rule ID is sent to Slogs to read the text.
+
+The plugin data folder keeps only the IDs of rules read in the conversation and the folder names found in rule titles. Rule texts, conversation text, commands and file paths are neither stored there nor sent. The Codex and Copilot CLI hooks are the same as in 1.0.12.
+
 If your MCP connection uses a different account or authentication method, or your organization requires access through the host, set `SLOGS_WIKI_HOOK_MODE=host` before starting the app. The hook will prompt the agent to use your existing MCP connection without contacting Slogs directly. To stop automatic lookups, disable the plugin or hooks. Disabling MCP tools alone leaves independent hook lookups running.
 
 If automatic lookup fails, the agent receives a failure notice. Check that the tool’s process has access to the token and that your existing MCP connection can read the private list.
