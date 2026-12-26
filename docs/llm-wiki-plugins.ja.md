@@ -2,7 +2,7 @@
 
 「会報の文体をこう変えて」と頼むと、エージェントは今の下書きを直し、次の会報にも使えるルールを非公開の LLM Wiki に保存できます。次のセッションでは最初の依頼を処理する前に、フックがルールを読み込みます。「今回の印刷分だけ」と指定した変更は、その作業にのみ適用されます。
 
-**[Slogs LLM Wiki 1.0.5 をダウンロード（ZIP）](https://slogs.dev/downloads/slogs-llm-wiki-1.0.5.zip)** · Codex、GitHub Copilot CLI、Claude Code 共通
+**[Slogs LLM Wiki 1.0.13 をダウンロード（ZIP）](https://slogs.dev/downloads/slogs-llm-wiki-1.0.13.zip)** · Codex、GitHub Copilot CLI、Claude Code 共通
 
 ## 1. トークンを準備する
 

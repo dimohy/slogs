@@ -2,7 +2,7 @@
 
 작업 중 “소식지는 이런 스타일로 바꿔줘”라고 하면 에이전트가 현재 초안을 고치고, 같은 종류의 작업에 다시 쓸 기준을 비공개 LLM Wiki에 저장할 수 있습니다. 다음 세션에서는 훅이 첫 요청을 처리하기 전에 저장된 기준을 불러옵니다. “이번 인쇄본만”처럼 한 번으로 한정한 요청은 해당 작업에만 적용합니다.
 
-**[Slogs LLM Wiki 플러그인 1.0.5 다운로드 (ZIP)](https://slogs.dev/downloads/slogs-llm-wiki-1.0.5.zip)** · Codex, GitHub Copilot CLI, Claude Code 공용
+**[Slogs LLM Wiki 플러그인 1.0.13 다운로드 (ZIP)](https://slogs.dev/downloads/slogs-llm-wiki-1.0.13.zip)** · Codex, GitHub Copilot CLI, Claude Code 공용
 
 ## 1. 토큰 준비
 
