@@ -2,7 +2,7 @@
 
 When you ask your agent to change the style of a newsletter, it can revise the current draft and save the reusable rule in your private LLM Wiki. A hook retrieves your preferences before the first task in the next session. Instructions such as “for this print run only” apply to that task alone.
 
-**[Download Slogs LLM Wiki 1.0.5 (ZIP)](https://slogs.dev/downloads/slogs-llm-wiki-1.0.5.zip)** · For Codex, GitHub Copilot CLI and Claude Code
+**[Download Slogs LLM Wiki 1.0.13 (ZIP)](https://slogs.dev/downloads/slogs-llm-wiki-1.0.13.zip)** · For Codex, GitHub Copilot CLI and Claude Code
 
 ## 1. Set up your token
 

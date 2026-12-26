@@ -2,7 +2,7 @@
 
 当你要求智能体修改简报的风格时，它可以修改当前草稿，并将以后编写简报时也适用的规则保存到私有 LLM Wiki 中。下次会话开始时，钩子会在处理第一个请求前读取这些规则。如果你说“仅限这次印刷”，改动就只适用于当前任务。
 
-**[下载 Slogs LLM Wiki 1.0.5（ZIP）](https://slogs.dev/downloads/slogs-llm-wiki-1.0.5.zip)** · 适用于 Codex、GitHub Copilot CLI 和 Claude Code
+**[下载 Slogs LLM Wiki 1.0.13（ZIP）](https://slogs.dev/downloads/slogs-llm-wiki-1.0.13.zip)** · 适用于 Codex、GitHub Copilot CLI 和 Claude Code
 
 ## 1. 准备令牌
 
